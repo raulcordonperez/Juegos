@@ -1,0 +1,31 @@
+{
+  "sitio": "Arcade Semanal",
+  "juegos": [
+    {
+      "id": "carrera-a30",
+      "titulo": "Carrera A-30: Murcia - Cartagena",
+      "descripcion": "Esquiva el tráfico a toda velocidad por la autovía A-30 entre Murcia y Cartagena.",
+      "genero": "carreras",
+      "mecanica": "esquivar obstáculos en carriles",
+      "controles": "Flechas / táctil",
+      "emoji": "🏎️",
+      "color": "#ff5e3a",
+      "semana": 1,
+      "fecha": "2026-12-04",
+      "ruta": "games/carrera-a30/"
+    },
+    {
+      "id": "atrapa-limones",
+      "titulo": "Atrapa Limones de la Huerta",
+      "descripcion": "Mueve la cesta y recoge los limones que caen. ¡Cuidado con las piedras!",
+      "genero": "reflejos",
+      "mecanica": "atrapar objetos que caen",
+      "controles": "Flechas / arrastrar el dedo",
+      "emoji": "🍋",
+      "color": "#f5c518",
+      "semana": 2,
+      "fecha": "2026-12-11",
+      "ruta": "games/atrapa-limones/"
+    }
+  ]
+}

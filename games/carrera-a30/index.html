@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Carrera A-30: Murcia - Cartagena</title>
+<style>
+  html,body{margin:0;height:100%;background:#111;overflow:hidden}
+  body{display:flex;align-items:center;justify-content:center}
+  canvas{touch-action:none;user-select:none;-webkit-user-select:none}
+</style>
+</head>
+<body>
+<canvas id="c" width="400" height="640"></canvas>
+<script>
+// ===== PERSONALIZA AQUÍ =====
+const CONFIG = {
+  titulo: "CARRERA A-30",
+  jugador: "Paco Baño",
+  mensajeFinal: "¡Has llegado a Masol!",
+  colorCoche: "#e53935",
+  segundosGasolina: 70        // más segundos = más fácil
+};
+// ============================
+const TOTAL = 50;             // km de juego (aproximados)
+const TRAMOS = [
+  {km:0,  n:"Murcia",             suelo:"#4c8c3a", deco:"casa"},
+  {km:5,  n:"El Palmar",          suelo:"#5b9440", deco:"limonero"},
+  {km:10, n:"Puerto de la Cadena",suelo:"#8a7a4e", deco:"monte"},
+  {km:18, n:"Baños y Mendigo",    suelo:"#b59a62", deco:"palmera"},
+  {km:28, n:"Lobosillo",          suelo:"#7f9a45", deco:"limonero"},
+  {km:36, n:"Pozo Estrecho",      suelo:"#a58f55", deco:"molino"},
+  {km:44, n:"Escombreras",          suelo:"#8d8d86", deco:"casa"}
+];
+
+const c = document.getElementById("c"), x = c.getContext("2d");
+const Y = 520;                // altura fija de tu coche
+let avanceTiempo=0, estado="inicio", km, gas, px, vel, coches, bidones, avance, tTrafico, tBidon, choque, aviso, tAviso, tramo, cambio=-1000, antes=0;
+const teclas={}; let dedo=null;
+
+function empezar(){
+  estado="jugando"; avanceTiempo=0; km=0; gas=CONFIG.segundosGasolina; px=200; vel=0;
+  coches=[]; bidones=[]; avance=0; tTrafico=1; tBidon=6; choque=0; tramo=0;
+  aviso="Salida: Murcia"; tAviso=2;
+}
+function terminar(e){ estado=e; cambio=performance.now(); dedo=null; }
+function pulsar(){ if(estado!=="jugando" && performance.now()-cambio>700) empezar(); }
+
+addEventListener("keydown",e=>{ if(e.key.startsWith("Arrow")||e.key===" ") e.preventDefault();
+  teclas[e.key]=true; if((e.key===" "||e.key==="Enter")&&!e.repeat) pulsar(); });
+addEventListener("keyup",e=>teclas[e.key]=false);
+addEventListener("blur",()=>{ for(const k in teclas) teclas[k]=false; dedo=null; });
+function posX(e){ const r=c.getBoundingClientRect(); return (e.clientX-r.left)*400/r.width; }
+c.addEventListener("pointerdown",e=>{ pulsar(); dedo=posX(e); c.setPointerCapture(e.pointerId); });
+c.addEventListener("pointermove",e=>{ if(dedo!==null) dedo=posX(e); });
+c.addEventListener("pointerup",()=>dedo=null);
+c.addEventListener("pointercancel",()=>dedo=null);
+function ajustar(){ const s=Math.min(innerWidth/400,innerHeight/640); c.style.width=400*s+"px"; c.style.height=640*s+"px"; }
+addEventListener("resize",ajustar); ajustar();
+
+// centro de la carretera según la altura en pantalla (curvas en el Puerto)
+function centro(y){
+  const k = km + (Y-y)/2500;
+  if(k<10||k>18) return 200;
+  const suave = Math.min(1,(k-10),(18-k));
+  return 200 + Math.sin((k-10)*5)*55*suave;
+}
+
+function actualizar(dt){
+  avanceTiempo+=dt;
+  // el coche acelera solo; FRENO con flecha abajo
+  const max = teclas.ArrowDown ? 90 : 180;
+  vel += Math.max(-250*dt, Math.min(70*dt, max-vel));
+  const giro = 230*dt;
+  if(teclas.ArrowLeft) px-=giro;
+  if(teclas.ArrowRight) px+=giro;
+  if(dedo!==null) px += Math.max(-giro,Math.min(giro,dedo-px));
+
+  km += vel*dt/180*0.7;              // unos 75 s de recorrido
+  avance += vel*2.4*dt;
+  gas -= dt; choque=Math.max(0,choque-dt); tAviso-=dt;
+
+  const cx=centro(Y);
+  if(Math.abs(px-cx)>108){           // arcén: frena
+    px = cx + Math.sign(px-cx)*108; vel=Math.min(vel,100);
+  }
+  if(tramo<TRAMOS.length-1 && km>=TRAMOS[tramo+1].km){
+    tramo++; aviso=TRAMOS[tramo].n; tAviso=2.5;
+  }
+  tTrafico-=dt;
+  if(tTrafico<=0){
+    const camion=Math.random()<0.2;
+    coches.push({dx:[-80,0,80][Math.random()*3|0], y:-80, camion,
+      v:camion?60:85, color:["#1e88e5","#fdd835","#8e24aa","#eceff1","#43a047"][Math.random()*5|0]});
+    tTrafico = 1.05 - 0.4*km/TOTAL;
+  }
+  tBidon-=dt;
+  if(tBidon<=0){ bidones.push({dx:[-80,0,80][Math.random()*3|0], y:-30}); tBidon=6; }
+
+  for(const o of coches){
+    o.y += (vel-o.v)*2.4*dt;
+    const largo = o.camion?90:56;
+    if(!choque && Math.abs(centro(o.y)+o.dx-px)<43 && Math.abs(o.y-Y)<(largo+56)/2-6){
+      choque=1.5; vel=30; gas-=4; o.fuera=true; aviso="¡Golpe! -4 s"; tAviso=1;
+    }
+    if(o.y>720||o.y<-200) o.fuera=true;
+  }
+  for(const b of bidones){
+    b.y += vel*2.4*dt;
+    if(Math.abs(centro(b.y)+b.dx-px)<34 && Math.abs(b.y-Y)<40){
+      b.fuera=true; gas=Math.min(CONFIG.segundosGasolina,gas+10); aviso="Gasolina +10 s"; tAviso=1;
+    }
+    if(b.y>680) b.fuera=true;
+  }
+  coches=coches.filter(o=>!o.fuera); bidones=bidones.filter(o=>!o.fuera);
+  if(km>=TOTAL) terminar("ganado");
+  else if(gas<=0) terminar("perdido");
+}
+
+function caja(a,b,w,h,col){ x.fillStyle=col; x.fillRect(a,b,w,h); }
+function texto(t,y,tam=20,col="#fff",tx=200){
+  x.font=`bold ${tam}px monospace`; x.textAlign="center"; x.textBaseline="middle";
+  x.lineWidth=4; x.strokeStyle="#000"; x.strokeText(t,tx,y,380); x.fillStyle=col; x.fillText(t,tx,y,380);
+}
+function coche(cx,cy,col,camion){
+  const h=camion?90:56;
+  caja(cx-22,cy-h/2+6,44,12,"#222"); caja(cx-22,cy+h/2-18,44,12,"#222");
+  caja(cx-19,cy-h/2,38,h,col);
+  if(camion){ caja(cx-18,cy-h/2+24,36,h-28,"#cfd8dc"); caja(cx-14,cy-h/2+6,28,12,"#263238"); }
+  else { caja(cx-14,cy-14,28,12,"#263238"); caja(cx-14,cy+10,28,9,"#263238"); }
+}
+function circulo(a,b,r,col){ x.fillStyle=col; x.beginPath(); x.arc(a,b,r,0,7); x.fill(); }
+function adorno(tipo,a,b){
+  if(tipo==="casa"){ caja(a-15,b-12,30,26,"#f1e3c6"); caja(a-18,b-20,36,10,"#b5522f"); }
+  else if(tipo==="limonero"){ circulo(a,b,17,"#2e6b2a"); circulo(a-6,b-4,3,"#ffeb3b"); circulo(a+7,b+5,3,"#ffeb3b"); }
+  else if(tipo==="monte"){ x.fillStyle="#6d5a3a"; x.beginPath(); x.moveTo(a-30,b+22); x.lineTo(a,b-24); x.lineTo(a+30,b+22); x.fill(); circulo(a+12,b+18,8,"#2f5d34"); }
+  else if(tipo==="palmera"){ caja(a-2,b,5,22,"#795548"); for(let i=0;i<5;i++) circulo(a+Math.cos(i*1.26)*10,b+Math.sin(i*1.26)*7,7,"#2e7d32"); }
+  else { caja(a-8,b-6,16,28,"#fafafa"); x.strokeStyle="#6d4c41"; x.lineWidth=3; x.beginPath();
+    x.moveTo(a-16,b-22); x.lineTo(a+16,b+10); x.moveTo(a+16,b-22); x.lineTo(a-16,b+10); x.stroke(); }
+}
+
+function escena(){
+  const t=TRAMOS[tramo];
+  caja(0,0,400,640,t.suelo);
+  for(let y=-8;y<640;y+=8){
+    const m=centro(y), f=Math.floor((y-avance)/32)%2===0;
+    caja(m-130,y,260,9,"#4a4a50");
+    caja(m-136,y,8,9,f?"#d32f2f":"#fff"); caja(m+128,y,8,9,f?"#d32f2f":"#fff");
+    if(f){ caja(m-42,y,4,9,"#fff"); caja(m+38,y,4,9,"#fff"); }
+  }
+  const off=avance%130;
+  for(let i=-1;i<6;i++){ const y=i*130+off; adorno(t.deco,28,y); adorno(t.deco,372,y+65); }
+}
+
+function dibujar(){
+  escena();
+  if(estado==="jugando"){
+    bidones.forEach(b=>{ const a=centro(b.y)+b.dx; caja(a-13,b.y-15,26,30,"#ff9800"); texto("G",b.y+1,18,"#fff",a); });
+    coches.forEach(o=>coche(centro(o.y)+o.dx,o.y,o.color,o.camion));
+    if(!choque || Math.floor(choque*10)%2) coche(px,Y,CONFIG.colorCoche);
+    caja(0,0,400,64,"rgba(0,0,0,.65)");
+    texto(TRAMOS[tramo].n,16,18,"#ffd54a");
+    texto(`${Math.round(vel*0.7)} km/h  Faltan ${Math.ceil(TOTAL-km)} km  ${Math.ceil(gas)} s`,40,15);
+    caja(20,54,360,5,"#555"); caja(20,54,360*km/TOTAL,5,"#4fc3f7");
+    // instrucciones arriba durante los primeros 6 segundos
+    const ayuda = avanceTiempo < 6;
+    if(ayuda){
+      caja(10,72,380,100,"rgba(0,0,0,.7)");
+      texto("Mueve: flechas o arrastra el dedo",90,16);
+      texto("Frena: flecha abajo o FRENO",114,16);
+      texto("Esquiva coches (golpe: -4 s)",138,16);
+      texto("Coge bidones G: +10 s",160,16,"#ffb74d");
+    }
+    if(tAviso>0) texto(aviso,ayuda?200:120,24);
+    caja(140,590,120,40,teclas.ArrowDown?"#c62828":"rgba(0,0,0,.55)"); texto("FRENO",610,18);
+  } else {
+    caja(0,0,400,640,"rgba(0,0,0,.65)");
+    if(estado==="inicio"){
+      texto(CONFIG.titulo,150,40,"#ffd54a");
+      texto("Murcia → Cartagena",200,22);
+      texto("Hola, "+CONFIG.jugador,260);
+      texto("Esquiva el tráfico",320,18);
+      texto("Recoge bidones (G): +10 s",350,18);
+      texto("Muévete: flechas o arrastra el dedo",380,17);
+      texto("Frena: flecha abajo o botón FRENO",410,17);
+      texto("TOCA PARA ARRANCAR",460,24,"#7ee0ff");
+    } else {
+      const g=estado==="ganado";
+      texto(g?CONFIG.mensajeFinal:"¡Sin gasolina!",260,26,g?"#ffd54a":"#ff8a80");
+      texto(g?`Te han sobrado ${Math.ceil(gas)} s`:`Has llegado hasta ${TRAMOS[tramo].n}`,320,18);
+      texto("TOCA PARA REPETIR",440,22,"#7ee0ff");
+    }
+  }
+}
+
+// freno táctil: mantener pulsado el botón
+c.addEventListener("pointerdown",e=>{
+  const r=c.getBoundingClientRect(), y=(e.clientY-r.top)*640/r.height;
+  if(estado==="jugando" && y>585 && Math.abs(posX(e)-200)<65){ teclas.ArrowDown=true; dedo=null; }
+});
+["pointerup","pointercancel"].forEach(n=>c.addEventListener(n,()=>teclas.ArrowDown=false));
+
+if(estado==="inicio"){ km=0; avance=0; tramo=0; }
+function bucle(t){
+  const dt=Math.min(Math.max(t-antes,0)/1000,0.05); antes=t;
+  if(estado==="jugando") actualizar(dt);
+  dibujar(); requestAnimationFrame(bucle);
+}
+requestAnimationFrame(bucle);
+</script>
+</body>
+</html>

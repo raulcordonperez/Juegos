@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Atrapa Limones de la Huerta</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#1d3b1f; font-family:system-ui, sans-serif; color:#fff; height:100vh; overflow:hidden; touch-action:none; }
+  canvas { display:block; margin:0 auto; background:linear-gradient(#8fd3ff, #d9f2c4); }
+  #volver { position:fixed; top:10px; left:10px; color:#fff; background:#0008; padding:6px 12px; border-radius:999px; text-decoration:none; font-size:14px; z-index:2; }
+  #capa { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:14px; background:#000a; text-align:center; padding:20px; }
+  #capa h1 { font-size:2rem; } #capa button { font-size:1.2rem; padding:12px 28px; border:0; border-radius:999px; background:#f5c518; cursor:pointer; font-weight:700; }
+</style>
+</head>
+<body>
+<a id="volver" href="/">← Volver al arcade</a>
+<canvas id="c"></canvas>
+<div id="capa">
+  <h1>🍋 Atrapa Limones</h1>
+  <p id="msg">Recoge limones con la cesta. Las piedras 🪨 te quitan una vida.<br>Flechas o arrastra el dedo.</p>
+  <button id="jugar">Jugar</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const capa = document.getElementById('capa'), msg = document.getElementById('msg');
+let W, H, cesta, objs, puntos, vidas, vel, activo = false, teclas = {}, ultimo = 0, record = +localStorage.getItem('limones-record') || 0;
+
+function tam() { W = c.width = Math.min(innerWidth, 500); H = c.height = innerHeight; }
+addEventListener('resize', tam); tam();
+
+function iniciar() {
+  cesta = { x: W / 2, w: 80 }; objs = []; puntos = 0; vidas = 3; vel = 2.5; activo = true;
+  capa.style.display = 'none'; ultimo = performance.now(); requestAnimationFrame(bucle);
+}
+function fin() {
+  activo = false; record = Math.max(record, puntos); localStorage.setItem('limones-record', record);
+  msg.innerHTML = `Puntos: <b>${puntos}</b> · Récord: <b>${record}</b>`;
+  document.getElementById('jugar').textContent = 'Otra vez'; capa.style.display = 'flex';
+}
+function bucle(t) {
+  if (!activo) return;
+  const dt = Math.min((t - ultimo) / 16.67, 3); ultimo = t;
+  if (teclas.ArrowLeft) cesta.x -= 7 * dt;
+  if (teclas.ArrowRight) cesta.x += 7 * dt;
+  cesta.x = Math.max(cesta.w / 2, Math.min(W - cesta.w / 2, cesta.x));
+  if (Math.random() < 0.03 * dt) objs.push({ x: 20 + Math.random() * (W - 40), y: -20, piedra: Math.random() < 0.22 });
+  vel += 0.0015 * dt;
+  for (const o of objs) {
+    o.y += vel * dt * (o.piedra ? 1.3 : 1);
+    if (o.y > H - 60 && o.y < H - 30 && Math.abs(o.x - cesta.x) < cesta.w / 2) {
+      o.fuera = true; o.piedra ? vidas-- : puntos++;
+    } else if (o.y > H + 20) { o.fuera = true; }
+  }
+  objs = objs.filter(o => !o.fuera);
+  if (vidas <= 0) return fin();
+
+  x.clearRect(0, 0, W, H);
+  x.font = '32px serif'; x.textAlign = 'center';
+  for (const o of objs) x.fillText(o.piedra ? '🪨' : '🍋', o.x, o.y);
+  x.fillStyle = '#8b5a2b'; x.fillRect(cesta.x - cesta.w / 2, H - 50, cesta.w, 26);
+  x.fillStyle = '#fff'; x.font = 'bold 20px system-ui'; x.textAlign = 'right';
+  x.fillText(`🍋 ${puntos}   ${'❤️'.repeat(vidas)}`, W - 12, 34);
+  requestAnimationFrame(bucle);
+}
+addEventListener('keydown', e => teclas[e.key] = true);
+addEventListener('keyup', e => teclas[e.key] = false);
+c.addEventListener('pointermove', e => { const r = c.getBoundingClientRect(); cesta && (cesta.x = e.clientX - r.left); });
+document.getElementById('jugar').onclick = iniciar;
+</script>
+</body>
+</html>
