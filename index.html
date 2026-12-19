@@ -3,79 +3,106 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Arcade Semanal · Un juego nuevo cada semana</title>
+<title>Arcade Murciano · Un juego nuevo cada día</title>
 <style>
-  :root { --bg:#0d0b1e; --panel:#1a1636; --txt:#f2f0ff; --muted:#a39fc9; --accent:#7cf7c4; }
+  :root { --bg:#1a0d12; --panel:#2a1820; --txt:#fff5ec; --muted:#d1b8a8; --accent:#ffcc33; --rojo:#c8102e; }
   * { box-sizing:border-box; margin:0; padding:0; }
   body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background:var(--bg); color:var(--txt); min-height:100vh;
-         background-image: radial-gradient(circle at 20% 0%, #2b1f6b 0, transparent 45%), radial-gradient(circle at 90% 30%, #4a1340 0, transparent 40%); }
-  header { padding:48px 20px 24px; text-align:center; }
+         background-image: radial-gradient(circle at 15% 0%, #5c1426 0, transparent 45%), radial-gradient(circle at 90% 25%, #6b4a0e 0, transparent 40%); }
+  header { padding:44px 20px 20px; text-align:center; }
   h1 { font-size:clamp(2rem,6vw,3.4rem); letter-spacing:-1px; }
   h1 span { color:var(--accent); }
   .sub { color:var(--muted); margin-top:8px; }
-  .stats { display:flex; gap:12px; justify-content:center; margin-top:20px; flex-wrap:wrap; }
-  .stat { background:var(--panel); padding:10px 18px; border-radius:999px; font-size:.95rem; }
+  .stats { display:flex; gap:10px; justify-content:center; margin-top:18px; flex-wrap:wrap; }
+  .stat { background:var(--panel); padding:8px 16px; border-radius:999px; font-size:.92rem; }
   .stat b { color:var(--accent); }
+  .hoy { max-width:1100px; margin:10px auto 26px; padding:0 20px; }
+  .hoy a { display:flex; gap:20px; align-items:center; text-decoration:none; color:inherit; border-radius:22px; padding:22px; border:2px solid var(--accent);
+           box-shadow:0 0 30px #ffcc3333; transition:transform .15s; }
+  .hoy a:hover { transform:scale(1.01); }
+  .hoy .emo { font-size:4.5rem; }
+  .hoy h2 { font-size:1.5rem; margin:4px 0; }
+  .hoy p { color:var(--txt); opacity:.9; }
+  .hoy .dato { margin-top:8px; font-size:.9rem; color:var(--muted); }
+  .etq { display:inline-block; background:var(--accent); color:#1a0d12; font-weight:800; font-size:.75rem; padding:4px 10px; border-radius:999px; letter-spacing:.5px; }
   .filtros { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; padding:0 20px 20px; }
-  .filtros button { background:transparent; color:var(--muted); border:1px solid #3a3466; padding:6px 14px; border-radius:999px; cursor:pointer; font:inherit; }
-  .filtros button.on { background:var(--accent); color:#0d0b1e; border-color:var(--accent); }
+  .filtros button { background:transparent; color:var(--muted); border:1px solid #5a3a46; padding:6px 14px; border-radius:999px; cursor:pointer; font:inherit; }
+  .filtros button.on { background:var(--accent); color:#1a0d12; border-color:var(--accent); }
   main { max-width:1100px; margin:0 auto; padding:0 20px 60px; display:grid; gap:18px; grid-template-columns:repeat(auto-fill,minmax(240px,1fr)); }
-  .card { background:var(--panel); border-radius:18px; overflow:hidden; text-decoration:none; color:inherit; display:flex; flex-direction:column;
-          transition:transform .15s, box-shadow .15s; position:relative; }
-  .card:hover { transform:translateY(-4px); box-shadow:0 12px 30px rgba(0,0,0,.4); }
-  .portada { height:130px; display:grid; place-items:center; font-size:4rem; }
+  .card { background:var(--panel); border-radius:18px; overflow:hidden; text-decoration:none; color:inherit; display:flex; flex-direction:column; transition:transform .15s, box-shadow .15s; position:relative; }
+  .card:hover { transform:translateY(-4px); box-shadow:0 12px 30px rgba(0,0,0,.5); }
+  .portada { height:120px; display:grid; place-items:center; font-size:3.8rem; }
   .info { padding:14px 16px 18px; display:flex; flex-direction:column; gap:6px; flex:1; }
-  .info h2 { font-size:1.1rem; }
-  .info p { color:var(--muted); font-size:.9rem; flex:1; }
-  .meta { display:flex; justify-content:space-between; font-size:.8rem; color:var(--muted); margin-top:6px; }
-  .tag { background:#2a2552; padding:2px 10px; border-radius:999px; }
-  .nuevo { position:absolute; top:10px; right:10px; background:var(--accent); color:#0d0b1e; font-weight:700; font-size:.75rem; padding:4px 10px; border-radius:999px; }
+  .info h3 { font-size:1.05rem; }
+  .info p { color:var(--muted); font-size:.88rem; }
+  .info .dato { font-size:.8rem; font-style:italic; flex:1; }
+  .meta { display:flex; justify-content:space-between; font-size:.78rem; color:var(--muted); margin-top:6px; }
+  .tag { background:#43262f; padding:2px 10px; border-radius:999px; }
+  .card .etq { position:absolute; top:10px; right:10px; }
   footer { text-align:center; color:var(--muted); font-size:.85rem; padding-bottom:30px; }
+  @media (max-width:560px) { .hoy a { flex-direction:column; text-align:center; } }
 </style>
 </head>
 <body>
 <header>
-  <h1>Arcade <span>Semanal</span></h1>
-  <p class="sub">Un agente virtual programa y publica un juego nuevo cada semana.</p>
+  <h1>Arcade <span>Murciano</span></h1>
+  <p class="sub">Un agente virtual programa y publica cada día un juego inspirado en la cultura de la Región de Murcia.</p>
   <div class="stats" id="stats"></div>
 </header>
+<section class="hoy" id="hoy"></section>
 <div class="filtros" id="filtros"></div>
 <main id="galeria"></main>
 <footer id="pie"></footer>
 
 <script>
-fetch('games.json', { cache: 'no-store' })
+const fechaLarga = f => new Date(f + 'T12:00:00').toLocaleDateString('es-ES', { day:'numeric', month:'long', year:'numeric' });
+// Fecha de hoy en España (AAAA-MM-DD)
+const hoy = new Intl.DateTimeFormat('en-CA', { timeZone:'Europe/Madrid' }).format(new Date());
+
+fetch('games.json', { cache:'no-store' })
   .then(r => r.json())
   .then(({ juegos }) => {
-    juegos.sort((a, b) => b.semana - a.semana);
-    const generos = ['todos', ...new Set(juegos.map(j => j.genero))];
+    juegos.sort((a, b) => b.numero - a.numero);
     const ultimo = juegos[0];
+    // "NUEVO" = publicado hoy; si hoy aún no hay juego, se marca el más reciente
+    const esNuevo = j => j.fecha === hoy || (ultimo.fecha !== hoy && j.id === ultimo.id);
+    const generos = ['todos', ...new Set(juegos.map(j => j.genero))];
 
     document.getElementById('stats').innerHTML =
       `<div class="stat"><b>${juegos.length}</b> juegos</div>
-       <div class="stat"><b>${generos.length - 1}</b> géneros</div>
-       <div class="stat">Último: <b>${ultimo.titulo}</b></div>`;
-    document.getElementById('pie').textContent =
-      `Actualizado el ${new Date(ultimo.fecha).toLocaleDateString('es-ES', { day:'numeric', month:'long', year:'numeric' })}`;
+       <div class="stat"><b>${new Set(juegos.map(j => j.tema)).size}</b> tradiciones murcianas</div>
+       <div class="stat"><b>${generos.length - 1}</b> géneros</div>`;
+
+    document.getElementById('hoy').innerHTML = `
+      <a href="${ultimo.ruta}" style="background:linear-gradient(120deg, ${ultimo.color}55, #2a1820 70%)">
+        <div class="emo">${ultimo.emoji}</div>
+        <div>
+          <span class="etq">${ultimo.fecha === hoy ? 'NUEVO · JUEGO DE HOY' : 'NUEVO · ÚLTIMO JUEGO'}</span>
+          <h2>${ultimo.titulo}</h2>
+          <p>${ultimo.descripcion}</p>
+          <p class="dato">📜 ${ultimo.dato}</p>
+        </div>
+      </a>`;
+
+    document.getElementById('pie').textContent = `Última actualización: ${fechaLarga(ultimo.fecha)}`;
 
     const pintar = filtro => {
       document.getElementById('galeria').innerHTML = juegos
         .filter(j => filtro === 'todos' || j.genero === filtro)
         .map(j => `
           <a class="card" href="${j.ruta}">
-            ${j.id === ultimo.id ? '<span class="nuevo">NUEVO</span>' : ''}
+            ${esNuevo(j) ? '<span class="etq">NUEVO</span>' : ''}
             <div class="portada" style="background:linear-gradient(135deg, ${j.color}, ${j.color}55)">${j.emoji}</div>
             <div class="info">
-              <h2>${j.titulo}</h2>
+              <h3>${j.titulo}</h3>
               <p>${j.descripcion}</p>
-              <div class="meta"><span class="tag">${j.genero}</span><span>Semana ${j.semana}</span></div>
+              <p class="dato">📜 ${j.dato}</p>
+              <div class="meta"><span class="tag">${j.genero}</span><span>#${j.numero} · ${fechaLarga(j.fecha)}</span></div>
             </div>
           </a>`).join('');
       document.querySelectorAll('#filtros button').forEach(b => b.classList.toggle('on', b.dataset.g === filtro));
     };
-
-    document.getElementById('filtros').innerHTML =
-      generos.map(g => `<button data-g="${g}">${g}</button>`).join('');
+    document.getElementById('filtros').innerHTML = generos.map(g => `<button data-g="${g}">${g}</button>`).join('');
     document.getElementById('filtros').onclick = e => e.target.dataset.g && pintar(e.target.dataset.g);
     pintar('todos');
   });
