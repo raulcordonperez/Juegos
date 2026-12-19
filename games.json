@@ -30,6 +30,21 @@
       "emoji": "🍋",
       "color": "#f5c518",
       "ruta": "games/atrapa-limones/"
+    },
+    {
+      "id": "hueso-de-oliva",
+      "numero": 3,
+      "fecha": "2026-12-19",
+      "titulo": "¡Escupe el Hueso! Campeonato de Cieza",
+      "descripcion": "Elige ángulo y fuerza para escupir el hueso de oliva más lejos que nadie sin pisar la línea.",
+      "tema": "Lanzamiento de hueso de oliva de Cieza",
+      "dato": "Desde 1995, en la Feria de San Bartolomé de Cieza (finales de agosto) se celebra el concurso de lanzamiento de hueso de oliva: se escupe con la boca y sin pisar la línea, y los mejores superan los 20 metros.",
+      "genero": "habilidad",
+      "mecanica": "elegir ángulo y fuerza de lanzamiento",
+      "controles": "Toca / Espacio (dos veces: ángulo y fuerza)",
+      "emoji": "🫒",
+      "color": "#9acd32",
+      "ruta": "games/hueso-de-oliva/"
     }
   ]
 }

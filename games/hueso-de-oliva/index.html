@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>¡Escupe el Hueso! Campeonato de Cieza</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:#2b3a12; font-family:system-ui, sans-serif; color:#fff; height:100vh; overflow:hidden; touch-action:none; user-select:none; -webkit-user-select:none; }
+  canvas { display:block; margin:0 auto; }
+  #volver { position:fixed; top:10px; left:10px; color:#fff; background:#0008; padding:6px 12px; border-radius:999px; text-decoration:none; font-size:14px; z-index:3; }
+  #capa { position:fixed; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:12px; background:#000c; text-align:center; padding:20px; z-index:2; overflow:auto; }
+  #capa h1 { font-size:1.9rem; }
+  #capa p { max-width:460px; line-height:1.4; }
+  .dato { background:#fff1; border-left:4px solid #9acd32; padding:10px 14px; border-radius:8px; font-size:.95rem; text-align:left; }
+  #capa button { font-size:1.2rem; padding:12px 28px; border:0; border-radius:999px; background:#9acd32; color:#1a2405; cursor:pointer; font-weight:700; }
+</style>
+</head>
+<body>
+<a id="volver" href="/">← Volver al arcade</a>
+<canvas id="c"></canvas>
+<div id="capa">
+  <h1>🫒 ¡Escupe el Hueso!</h1>
+  <p id="msg">¡Acho, que empieza el campeonato! Cómete la oliva y escupe el hueso lo más lejos que puedas.<br><br>
+  1️⃣ Toca (o pulsa <b>Espacio</b>) para fijar el <b>ángulo</b>.<br>
+  2️⃣ Vuelve a tocar para fijar la <b>fuerza</b>. ¡Si te pasas de rosca pisas la línea y es <b>nulo</b>!<br>
+  Supera la marca de cada ronda (tienes 2 intentos) y ojo con el viento 🚩.</p>
+  <p class="dato">📜 <b>¿Sabías que…?</b> Desde 1995, en la Feria de San Bartolomé de Cieza (finales de agosto) se celebra el concurso de lanzamiento de hueso de oliva: se escupe con la boca y sin pisar la línea, y los mejores superan los 20 metros.</p>
+  <button id="jugar">Jugar</button>
+</div>
+<script>
+const c = document.getElementById('c'), x = c.getContext('2d');
+const capa = document.getElementById('capa'), msg = document.getElementById('msg'), btn = document.getElementById('jugar');
+const G = 9.8, MAXM = 30;
+let W, H, esc, suelo, x0;
+let fase = 'menu', ronda = 1, intentos = 2, marca = 0, viento = 0, angulo = 45, fuerza = 0, osc = 0, hueso = null, rastro = [], aviso = '', avisoT = 0, mejor = 0, rondasOk = 0, ultimo = 0, aterrizado = null;
+let record = 0; try { record = +localStorage.getItem('hueso-oliva-record') || 0; } catch (e) {}
+
+function tam() {
+  W = c.width = Math.min(innerWidth, 700); H = c.height = innerHeight;
+  x0 = 70; suelo = H * 0.72; esc = (W - x0 - 20) / MAXM;
+}
+addEventListener('resize', tam); tam();
+
+function marcaRonda(r) { return r <= 6 ? 6 + (r - 1) * 3 : Math.min(21 + (r - 6) * 1.2, 27); }
+function nuevaRonda() {
+  marca = Math.round(marcaRonda(ronda) * 10) / 10; intentos = 2;
+  viento = Math.round((Math.random() * 2 - 1) * Math.min(0.4 + ronda * 0.25, 2) * 10) / 10;
+  prepararTiro();
+}
+function prepararTiro() { fase = 'angulo'; osc = 0; angulo = 45; fuerza = 0; hueso = null; aterrizado = null; rastro = []; }
+function iniciar() {
+  ronda = 1; mejor = 0; rondasOk = 0; aviso = ''; avisoT = 0;
+  nuevaRonda(); capa.style.display = 'none'; ultimo = performance.now(); requestAnimationFrame(bucle);
+}
+function decir(t) { aviso = t; avisoT = 110; }
+
+function accion() {
+  if (fase === 'angulo') { fase = 'fuerza'; osc = 0; }
+  else if (fase === 'fuerza') {
+    if (fuerza > 94) { decir('🚫 ¡NULO! Te has pasado de rosca y has pisado la línea'); fallo(); return; }
+    const v = 5 + fuerza / 94 * 10.8, a = angulo * Math.PI / 180;
+    hueso = { x: 0, y: 1.6, vx: v * Math.cos(a), vy: v * Math.sin(a) }; rastro = []; fase = 'vuelo';
+  }
+}
+function fallo() {
+  intentos--;
+  if (intentos <= 0) { fase = 'espera'; setTimeout(fin, 1400); }
+  else { fase = 'espera'; setTimeout(prepararTiro, 1400); }
+}
+function aterriza(d) {
+  d = Math.max(0, Math.round(d * 100) / 100); mejor = Math.max(mejor, d);
+  if (d >= marca) {
+    rondasOk++; decir(`✅ ${d.toFixed(2)} m · ¡Pa' la siguiente ronda, pijo!`);
+    fase = 'espera'; setTimeout(() => { ronda++; nuevaRonda(); }, 1500);
+  } else { decir(`😬 ${d.toFixed(2)} m · No llegas a ${marca} m`); fallo(); }
+}
+function fin() {
+  fase = 'menu';
+  const nuevo = mejor > record; record = Math.max(record, mejor);
+  try { localStorage.setItem('hueso-oliva-record', record); } catch (e) {}
+  msg.innerHTML = `¡Eliminado en la ronda <b>${ronda}</b>!<br>Rondas superadas: <b>${rondasOk}</b><br>Mejor escupitajo: <b>${mejor.toFixed(2)} m</b><br>Récord: <b>${record.toFixed(2)} m</b>${nuevo ? ' 🏆 ¡Nuevo récord!' : ''}`;
+  btn.textContent = 'Otra vez'; capa.style.display = 'flex';
+}
+
+function bucle(t) {
+  if (fase === 'menu') return;
+  const dt = Math.min((t - ultimo) / 1000, 0.05); ultimo = t;
+  osc += dt;
+  if (fase === 'angulo') angulo = 45 + 40 * Math.sin(osc * 2.4);
+  if (fase === 'fuerza') fuerza = 50 - 50 * Math.cos(osc * (3 + ronda * 0.15));
+  if (fase === 'vuelo' && hueso) {
+    const paso = dt / 4;
+    for (let i = 0; i < 4 && hueso; i++) {
+      hueso.vx += viento * paso; hueso.vy -= G * paso;
+      hueso.x += hueso.vx * paso; hueso.y += hueso.vy * paso;
+      if (hueso.y <= 0) {
+        const d = hueso.x; hueso.y = 0; rastro.push([hueso.x, 0]); const h = hueso; hueso = null; h.parado = true; aterrizado = h; aterriza(d); break;
+      }
+    }
+    if (hueso) rastro.push([hueso.x, hueso.y]);
+    if (hueso && hueso.x > MAXM + 5) { const d = hueso.x; hueso = null; aterriza(d); }
+  }
+  if (avisoT > 0) avisoT--;
+  dibujar();
+  requestAnimationFrame(bucle);
+}
+const px = m => x0 + m * esc, py = m => suelo - m * esc;
+
+function dibujar() {
+  const cielo = x.createLinearGradient(0, 0, 0, suelo);
+  cielo.addColorStop(0, '#1d2b6b'); cielo.addColorStop(1, '#f2a65a');
+  x.fillStyle = cielo; x.fillRect(0, 0, W, suelo);
+  // farolillos de feria
+  for (let i = 0; i < W; i += 40) { x.fillStyle = ['#ff4d4d', '#ffd23f', '#3fc1ff', '#7cff6b'][i / 40 % 4]; x.beginPath(); x.arc(i + 20, 70 + Math.sin(i) * 6, 6, 0, 7); x.fill(); }
+  x.strokeStyle = '#0006'; x.beginPath(); x.moveTo(0, 66); for (let i = 0; i < W; i += 40) x.lineTo(i + 20, 70 + Math.sin(i) * 6); x.stroke();
+  // público
+  x.font = '22px serif'; x.textAlign = 'center';
+  const caras = ['🧑', '👵', '👴', '👩', '🧔', '👧', '👦'];
+  for (let i = 0; i < W; i += 30) x.fillText(caras[(i / 30) % caras.length], i + 15, suelo - 6 - (i % 60 ? 0 : 6));
+  // pista
+  x.fillStyle = '#c9a26b'; x.fillRect(0, suelo, W, H - suelo);
+  x.fillStyle = '#3b2a14'; x.font = '12px system-ui';
+  for (let m = 0; m <= MAXM; m += 5) { x.fillRect(px(m) - 1, suelo, 2, 10); x.fillText(m + ' m', px(m), suelo + 24); }
+  // línea de tiro
+  x.fillStyle = '#fff'; x.fillRect(px(0) - 2, suelo, 4, H - suelo);
+  // marca a superar
+  if (marca) {
+    x.strokeStyle = '#ffeb3b'; x.setLineDash([6, 5]); x.lineWidth = 2;
+    x.beginPath(); x.moveTo(px(marca), suelo - 40); x.lineTo(px(marca), H); x.stroke(); x.setLineDash([]);
+    x.fillStyle = '#ffeb3b'; x.font = 'bold 13px system-ui'; x.fillText('🎯 ' + marca + ' m', px(marca), suelo + 42);
+  }
+  if (record > 0) { x.fillStyle = '#ff7043'; x.fillRect(px(Math.min(record, MAXM)) - 1, suelo, 3, 30); x.font = '11px system-ui'; x.fillText('récord', px(Math.min(record, MAXM)), suelo + 58); }
+  // lanzador
+  x.font = '44px serif'; x.fillText(fase === 'fuerza' ? '😤' : (fase === 'vuelo' ? '😗' : '🙂'), x0 - 28, py(1.6) + 14);
+  // rastro y hueso
+  x.fillStyle = '#fff8';
+  for (const [a, b] of rastro) { x.beginPath(); x.arc(px(a), py(b), 1.6, 0, 7); x.fill(); }
+  const h = hueso || aterrizado;
+  if (h && (fase === 'vuelo' || fase === 'espera')) { x.font = '18px serif'; x.fillText('🫒', px(h.x), py(h.y) + 4); }
+  // indicador de ángulo
+  if (fase === 'angulo' || fase === 'fuerza') {
+    const a = angulo * Math.PI / 180, L = 70;
+    x.strokeStyle = '#fff'; x.lineWidth = 3; x.beginPath(); x.moveTo(px(0), py(1.6)); x.lineTo(px(0) + Math.cos(a) * L, py(1.6) - Math.sin(a) * L); x.stroke(); x.lineWidth = 1;
+    x.fillStyle = '#fff'; x.font = 'bold 14px system-ui'; x.fillText(Math.round(angulo) + '°', px(0) + Math.cos(a) * (L + 18), py(1.6) - Math.sin(a) * (L + 18));
+  }
+  // barra de fuerza
+  if (fase === 'fuerza') {
+    const bx = W - 40, by = suelo - 220, bh = 200;
+    x.fillStyle = '#0008'; x.fillRect(bx, by, 22, bh);
+    x.fillStyle = '#e53935'; x.fillRect(bx, by, 22, bh * 0.06);
+    x.fillStyle = fuerza > 94 ? '#e53935' : '#9acd32'; x.fillRect(bx + 3, by + bh * (1 - fuerza / 100), 16, bh * fuerza / 100);
+    x.fillStyle = '#fff'; x.font = '11px system-ui'; x.fillText('nulo', bx + 11, by - 4);
+  }
+  // marcador
+  x.fillStyle = '#0009'; x.fillRect(0, H - 76, W, 76);
+  x.fillStyle = '#fff'; x.textAlign = 'left'; x.font = 'bold 16px system-ui';
+  x.fillText(`Ronda ${ronda}  ·  Intentos: ${'🫒'.repeat(Math.max(intentos, 0))}`, 14, H - 50);
+  x.font = '14px system-ui';
+  x.fillText(`Mejor: ${mejor.toFixed(2)} m  ·  Récord: ${record.toFixed(2)} m`, 14, H - 26);
+  x.textAlign = 'right'; x.font = 'bold 15px system-ui';
+  x.fillText(`Viento ${viento > 0 ? '🚩→' : viento < 0 ? '←🚩' : '·'} ${Math.abs(viento).toFixed(1)}`, W - 14, H - 50);
+  x.font = '13px system-ui';
+  x.fillText(fase === 'angulo' ? 'Toca: fija el ángulo' : fase === 'fuerza' ? 'Toca: ¡escupe!' : '', W - 14, H - 26);
+  x.textAlign = 'center';
+  if (avisoT > 0) {
+    x.font = 'bold 18px system-ui'; const w = x.measureText(aviso).width + 30;
+    x.fillStyle = '#000b'; x.fillRect(W / 2 - w / 2, 110, w, 40);
+    x.fillStyle = '#fff'; x.fillText(aviso, W / 2, 137);
+  }
+}
+
+btn.addEventListener('click', e => { e.stopPropagation(); iniciar(); });
+c.addEventListener('pointerdown', e => { e.preventDefault(); accion(); });
+addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (fase === 'menu') iniciar(); else accion();
+  }
+});
+dibujar();
+</script>
+</body>
+</html>
