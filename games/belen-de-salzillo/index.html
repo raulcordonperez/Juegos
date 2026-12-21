@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡Monta el Belén, Acho!</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { background:radial-gradient(circle at 50% 0,#27407a,#0d1633 70%); font-family:system-ui,sans-serif; color:#fff; min-height:100vh; min-height:100dvh; user-select:none; -webkit-user-select:none; }
+  #volver { position:fixed; top:10px; left:10px; color:#fff; background:#0008; padding:6px 12px; border-radius:999px; text-decoration:none; font-size:14px; z-index:3; }
+  #juego { --l:min(92vw,calc(100dvh - 235px),520px); width:var(--l); min-width:270px; margin:0 auto; padding-top:52px; }
+  #escena { font-weight:700; font-size:1.05rem; }
+  #hud { display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:8px; }
+  #datos { font-size:.92rem; line-height:1.45; font-variant-numeric:tabular-nums; }
+  #modelo { width:76px; height:76px; border:2px solid #f0c75e; border-radius:6px; flex:none; }
+  #barra { height:10px; background:#0007; border-radius:9px; overflow:hidden; margin-bottom:8px; }
+  #tiempo { height:100%; width:100%; background:#f0c75e; transform-origin:left; }
+  #tiempo.poco { background:#ff5a4a; }
+  #tablero { position:relative; width:100%; aspect-ratio:1; background:#3a2413; border-radius:8px; box-shadow:0 0 0 6px #7a4b22,0 10px 30px #000a; touch-action:none; overflow:hidden; }
+  .pieza { position:absolute; background-repeat:no-repeat; cursor:pointer; transition:left .13s,top .13s; box-shadow:inset 0 0 0 1px #fff6,inset 0 0 0 2px #0004; border-radius:4px; }
+  .pieza span { position:absolute; left:4px; top:4px; min-width:20px; padding:1px 4px; text-align:center; background:#000a; border-radius:9px; font-size:12px; font-weight:700; }
+  .hecho .pieza { box-shadow:none; border-radius:0; } .hecho span { display:none; }
+  #pie { display:flex; gap:10px; align-items:center; justify-content:space-between; margin-top:14px; font-size:.85rem; min-height:44px; }
+  button { border:0; border-radius:999px; background:#f0c75e; color:#2c1c05; cursor:pointer; font-weight:700; font-family:inherit; }
+  #pista { padding:12px 18px; font-size:1rem; flex:none; }
+  #capa { position:fixed; inset:0; background:#060b1ef2; text-align:center; padding:52px 20px 20px; z-index:2; overflow:auto; display:flex; }
+  #caja { margin:auto; display:flex; flex-direction:column; align-items:center; gap:14px; }
+  #capa.oculta { display:none; }
+  #capa h1 { font-size:1.9rem; }
+  #capa p { max-width:460px; line-height:1.45; }
+  .dato { background:#fff2; border-left:4px solid #f0c75e; padding:10px 14px; border-radius:8px; font-size:.95rem; text-align:left; }
+  #jugar { font-size:1.2rem; padding:13px 30px; }
+</style>
+</head>
+<body>
+<a id="volver" href="/">← Volver al arcade</a>
+<main id="juego">
+  <div id="hud"><div><div id="escena"></div><div id="datos"></div></div><canvas id="modelo" width="152" height="152" aria-label="Modelo de la escena"></canvas></div>
+  <div id="barra"><div id="tiempo"></div></div>
+  <div id="tablero"></div>
+  <div id="pie"><span id="aviso"></span><button id="pista">🕯️ Pista (−8 s)</button></div>
+</main>
+<div id="capa"><div id="caja">
+  <h1 id="tit">🌟 ¡Monta el Belén, Acho!</h1>
+  <p id="msg">¡Pijo, que llega la Nochebuena y el belén está hecho un rompecabezas! Desliza las piezas para recomponer <b>5 escenas</b> antes de que se apague la vela.<br><br>
+  👆 <b>Toca</b> una pieza en línea con el hueco para moverla, o usa las <b>flechas</b> del teclado.<br>
+  🔢 Los números van en orden y el hueco acaba abajo a la derecha.<br>
+  🕯️ ¿Atascado? La <b>pista</b> (tecla P) mueve una pieza por ti, pero gasta 8 segundos.</p>
+  <p class="dato" id="dato">📜 <b>¿Sabías que…?</b> El Belén de Salzillo, con 556 piezas, fue un encargo del noble murciano Jesualdo Riquelme y Fontes. Francisco Salzillo trabajó en él desde 1776 hasta su muerte en 1783, y su discípulo Roque López lo completó hacia 1800. Se puede ver en el Museo Salzillo de Murcia.</p>
+  <button id="jugar">Jugar</button>
+</div></div>
+<script>
+const $ = id => document.getElementById(id);
+const S = 480; // lado del dibujo
+
+/* ---------- Dibujos propios de cada escena ---------- */
+function azar(s) { return () => (s = (s * 16807) % 2147483647) / 2147483647; }
+function cielo(g, a, b, semilla) {
+  const d = g.createLinearGradient(0, 0, 0, 330); d.addColorStop(0, a); d.addColorStop(1, b);
+  g.fillStyle = d; g.fillRect(0, 0, S, S);
+  if (semilla) { const r = azar(semilla); g.fillStyle = '#fff'; for (let i = 0; i < 70; i++) { g.globalAlpha = .3 + r() * .7; g.fillRect(r() * S, r() * 230, 2.5, 2.5); } g.globalAlpha = 1; }
+}
+function monte(g, color, y, alto, f, fase) {
+  g.fillStyle = color; g.beginPath(); g.moveTo(0, S);
+  for (let i = 0; i <= S; i += 8) g.lineTo(i, y - alto * Math.sin(i * f + fase));
+  g.lineTo(S, S); g.fill();
+}
+function circ(g, x, y, r, c) { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+function rect(g, x, y, w, h, c) { g.fillStyle = c; g.fillRect(x, y, w, h); }
+function poli(g, c, ...p) { g.fillStyle = c; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.closePath(); g.fill(); }
+function linea(g, c, w, ...p) { g.strokeStyle = c; g.lineWidth = w; g.lineCap = 'round'; g.beginPath(); g.moveTo(p[0], p[1]); for (let i = 2; i < p.length; i += 2) g.lineTo(p[i], p[i + 1]); g.stroke(); }
+function estrella(g, x, y, r, c, n = 8) {
+  g.fillStyle = c; g.beginPath();
+  for (let i = 0; i < n * 2; i++) { const a = i * Math.PI / n - Math.PI / 2, q = i % 2 ? r * .4 : r; g.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q); }
+  g.fill();
+}
+function palmera(g, x, y, h) {
+  linea(g, '#7b5227', 11, x, y, x + 5, y - h / 2, x, y - h);
+  for (const a of [-2.9, -2.4, -1.9, -1.2, -.7, -.2]) {
+    g.strokeStyle = '#3f8f45'; g.lineWidth = 8; g.beginPath(); g.moveTo(x, y - h);
+    g.quadraticCurveTo(x + Math.cos(a) * 45, y - h + Math.sin(a) * 45 - 8, x + Math.cos(a) * 66, y - h + Math.sin(a) * 40 + 26); g.stroke();
+  }
+  circ(g, x - 6, y - h + 8, 6, '#d98b2b'); circ(g, x + 7, y - h + 9, 6, '#d98b2b');
+}
+// Figura de barro: túnica, manto, cabeza y complemento. (x,y) = pies
+function figura(g, x, y, h, tunica, manto, o = {}) {
+  const w = h * .36, cy = y - h * .82, r = h * .115;
+  g.fillStyle = '#0003'; g.beginPath(); g.ellipse(x, y, w * .75, h * .05, 0, 0, 7); g.fill();
+  poli(g, manto, x - w * .42, y - h * .68, x + w * .42, y - h * .68, x + w * .72, y, x - w * .72, y);
+  poli(g, tunica, x - w * .24, y - h * .69, x + w * .24, y - h * .69, x + w * .4, y, x - w * .4, y);
+  linea(g, '#0003', 2, x - w * .08, y - h * .4, x - w * .14, y - 4); linea(g, '#0003', 2, x + w * .1, y - h * .42, x + w * .17, y - 4);
+  linea(g, '#f0c75e', 3, x - w * .28, y - h * .42, x + w * .28, y - h * .42);
+  if (o.velo) { circ(g, x, cy, r * 1.4, o.velo); poli(g, o.velo, x - r * 1.4, cy, x + r * 1.4, cy, x + w * .5, y - h * .55, x - w * .5, y - h * .55); }
+  else circ(g, x, cy - r * .25, r * 1.12, o.pelo || '#4a2e18');
+  const piel = o.piel || '#e8b78f';
+  circ(g, x, cy, r, piel);
+  if (o.barba) { g.fillStyle = o.barba; g.beginPath(); g.arc(x, cy + r * .1, r * 1.02, .1, Math.PI - .1); g.fill(); circ(g, x, cy + r * .2, r * .4, piel); }
+  circ(g, x - r * .38, cy - r * .1, r * .13, '#222'); circ(g, x + r * .38, cy - r * .1, r * .13, '#222');
+  linea(g, '#a4493d', 1.8, x - r * .22, cy + r * .42, x + r * .22, cy + r * .42);
+  const m = o.mano || 1, mx = x + m * w * .62, my = y - h * .47;
+  linea(g, manto, h * .09, x + m * w * .3, y - h * .62, mx, my); circ(g, mx, my, h * .045, piel);
+  if (o.sombrero) { g.fillStyle = o.sombrero; g.beginPath(); g.ellipse(x, cy - r * .65, r * 1.75, r * .36, 0, 0, 7); g.fill(); g.beginPath(); g.arc(x, cy - r * .7, r * .9, Math.PI, 0); g.fill(); }
+  if (o.corona) { const b = cy - r * .7; poli(g, '#ffd34d', x - r, b, x - r * 1.1, b - r * 1.1, x - r * .5, b - r * .5, x, b - r * 1.3, x + r * .5, b - r * .5, x + r * 1.1, b - r * 1.1, x + r, b); circ(g, x, b - r * .3, r * .2, '#d6304a'); }
+  if (o.casco) { g.fillStyle = '#c9ccd4'; g.beginPath(); g.arc(x, cy - r * .2, r * 1.15, Math.PI, 0); g.fill(); poli(g, '#d6304a', x - r * 1.2, cy - r * 1.1, x, cy - r * 2.2, x + r * 1.2, cy - r * 1.1); }
+  if (o.halo) { g.strokeStyle = '#ffe48a'; g.lineWidth = 3; g.beginPath(); g.arc(x, cy, r * 1.85, 0, 7); g.stroke(); }
+  if (o.vara) { linea(g, '#80552b', 5, mx, y, mx, y - h * .95); g.strokeStyle = '#80552b'; g.beginPath(); g.arc(mx - 8, y - h * .95, 8, Math.PI, 0); g.stroke(); }
+  if (o.lanza) { linea(g, '#80552b', 5, mx, y, mx, y - h * 1.05); poli(g, '#dfe3ea', mx - 7, y - h * 1.03, mx, y - h * 1.18, mx + 7, y - h * 1.03); }
+  if (o.regalo) { rect(g, mx - 12, my - 20, 24, 17, o.regalo); rect(g, mx - 14, my - 25, 28, 7, '#ffd34d'); }
+}
+function oveja(g, x, y, k = 1, d = 1) {
+  for (const p of [-13, -5, 7, 14]) rect(g, x + p * k - 2, y - 13 * k, 4 * k, 13 * k, '#3d3029');
+  for (const [a, b, r] of [[-13, -20, 11], [0, -25, 13], [12, -20, 11], [0, -16, 12]]) circ(g, x + a * k, y + b * k, r * k, '#f6f0e2');
+  g.fillStyle = '#3d3029'; g.beginPath(); g.ellipse(x + d * 25 * k, y - 25 * k, 8 * k, 6 * k, d * .5, 0, 7); g.fill(); circ(g, x + d * 26 * k, y - 27 * k, 1.6 * k, '#fff');
+}
+function bestia(g, x, y, c, cuernos, d) { // buey o mula, tumbados
+  g.fillStyle = c; g.beginPath(); g.ellipse(x, y - 24, 46, 27, 0, 0, 7); g.fill();
+  linea(g, c, 24, x + d * 30, y - 32, x + d * 44, y - 56);
+  g.fillStyle = c; g.beginPath(); g.ellipse(x + d * 52, y - 60, 20, 13, d * .5, 0, 7); g.fill();
+  circ(g, x + d * 52, y - 64, 2.6, '#111'); g.fillStyle = '#e9d2bb'; g.beginPath(); g.ellipse(x + d * 64, y - 53, 8, 8, 0, 0, 7); g.fill();
+  if (cuernos) { linea(g, '#f3ead6', 5, x + d * 40, y - 70, x + d * 32, y - 84); linea(g, '#f3ead6', 5, x + d * 50, y - 73, x + d * 56, y - 87); }
+  else { linea(g, c, 7, x + d * 40, y - 68, x + d * 34, y - 91); linea(g, c, 7, x + d * 48, y - 70, x + d * 47, y - 92); }
+}
+function camello(g, x, y) {
+  const c = '#c08a4e';
+  for (const p of [-32, -20, 20, 32]) linea(g, '#a8743d', 9, x + p, y - 48, x + p, y - 4);
+  g.fillStyle = c; g.beginPath(); g.ellipse(x, y - 58, 46, 21, 0, 0, 7); g.fill(); circ(g, x - 4, y - 76, 20, c);
+  linea(g, c, 14, x + 38, y - 60, x + 57, y - 66, x + 60, y - 100); g.fillStyle = c; g.beginPath(); g.ellipse(x + 69, y - 104, 17, 9, .2, 0, 7); g.fill();
+  circ(g, x + 68, y - 107, 2.4, '#111'); poli(g, '#b3263d', x - 24, y - 90, x + 16, y - 90, x + 24, y - 52, x - 32, y - 52); linea(g, '#ffd34d', 4, x - 31, y - 53, x + 23, y - 53);
+}
+function casa(g, x, y, w, h, c) {
+  rect(g, x, y - h, w, h, c); poli(g, '#b5573a', x - 9, y - h, x + w / 2, y - h - 32, x + w + 9, y - h);
+  g.fillStyle = '#4a2b17'; g.beginPath(); g.arc(x + w * .32, y - 34, 13, Math.PI, 0); g.fill(); g.fillRect(x + w * .32 - 13, y - 34, 26, 34);
+  rect(g, x + w * .64, y - h * .7, 18, 20, '#ffd977'); linea(g, '#4a2b17', 2, x + w * .64 + 9, y - h * .7, x + w * .64 + 9, y - h * .7 + 20);
+}
+function hoguera(g, x, y) {
+  const d = g.createRadialGradient(x, y - 15, 5, x, y - 15, 95); d.addColorStop(0, '#ffb03a99'); d.addColorStop(1, '#ffb03a00'); g.fillStyle = d; g.fillRect(x - 95, y - 110, 190, 190);
+  linea(g, '#5b371a', 9, x - 25, y, x + 23, y - 8); linea(g, '#75491f', 9, x - 23, y - 8, x + 25, y);
+  poli(g, '#ff6a2b', x - 19, y - 6, x - 13, y - 34, x - 4, y - 22, x + 3, y - 56, x + 11, y - 24, x + 18, y - 32, x + 19, y - 6);
+  poli(g, '#ffd34d', x - 9, y - 6, x - 3, y - 22, x + 3, y - 34, x + 10, y - 6);
+}
+const ESCENAS = [
+  { n: 'Los pastores al raso', ok: '¡Ea! Los borregos, por fin, cada uno en su sitio.', lado: 3, mezcla: 10, seg: 90, d(g) {
+    cielo(g, '#0c1642', '#4a5a9c', 7); circ(g, 85, 78, 32, '#fff3c4'); circ(g, 98, 70, 28, '#17225a');
+    monte(g, '#2b4a4a', 275, 32, .017, 1); casa(g, 335, 290, 105, 75, '#d8c3a0'); monte(g, '#4d7a3d', 315, 18, .02, 3); palmera(g, 290, 325, 120);
+    figura(g, 105, 385, 155, '#b98a55', '#6e4a2c', { sombrero: '#8c6a35', vara: 1, barba: '#9a9a9a' });
+    figura(g, 390, 400, 145, '#4e7d8f', '#94402f', { mano: -1, vara: 1 });
+    hoguera(g, 245, 395); oveja(g, 200, 350, .9); oveja(g, 300, 345, .8, -1); oveja(g, 175, 455, 1.25); oveja(g, 320, 462, 1.3, -1); oveja(g, 62, 448, 1); oveja(g, 435, 455, 1, -1); } },
+  { n: 'Los músicos de la huerta', ok: '¡Acho, qué jaleo! Ya suena el aguilando.', lado: 3, mezcla: 18, seg: 110, d(g) {
+    cielo(g, '#ef8b54', '#ffe0a3'); circ(g, 370, 105, 43, '#fff0b0'); monte(g, '#9b6b7d', 245, 40, .014, 0); monte(g, '#7d9a4a', 300, 12, .02, 2);
+    casa(g, 25, 325, 145, 115, '#f3e3c2'); casa(g, 200, 305, 85, 70, '#e9c998'); palmera(g, 440, 335, 155); rect(g, 0, 325, S, 155, '#c99b5c');
+    poli(g, '#4aa3c4', 0, 335, 480, 350, 480, 372, 0, 354);
+    figura(g, 95, 445, 165, '#f5efe0', '#b3263d', { sombrero: '#2d2a33' }); figura(g, 235, 455, 170, '#3f7a52', '#e2b23f', { velo: '#fff5e0', mano: -1 }); figura(g, 385, 445, 165, '#f5efe0', '#2f5d94', { sombrero: '#6b4a24', mano: -1 });
+    circ(g, 122, 378, 21, '#a8622b'); circ(g, 104, 366, 15, '#a8622b'); circ(g, 119, 375, 7, '#3b2010'); linea(g, '#5a3315', 7, 128, 384, 168, 412);
+    g.strokeStyle = '#8a4a1f'; g.lineWidth = 7; g.beginPath(); g.arc(190, 372, 20, 0, 7); g.stroke(); circ(g, 190, 372, 17, '#fff0d2'); for (let i = 0; i < 6; i++) circ(g, 190 + Math.cos(i) * 20, 372 + Math.sin(i) * 20, 4, '#ffd34d');
+    rect(g, 325, 368, 46, 40, '#b3263d'); rect(g, 323, 364, 50, 7, '#fff0d2'); rect(g, 323, 403, 50, 7, '#fff0d2'); linea(g, '#5a3315', 5, 352, 362, 372, 335);
+    g.fillStyle = '#7b2d3f'; g.font = 'bold 38px serif'; g.fillText('♪', 160, 285); g.fillText('♫', 300, 270); g.fillText('♪', 345, 215); } },
+  { n: 'El palacio de Herodes', ok: '¡Vaya palacio! Y sin pagar ni la contribución.', lado: 3, mezcla: 30, seg: 140, d(g) {
+    cielo(g, '#4c8fc9', '#d9efff'); circ(g, 70, 65, 28, '#fff2a8'); for (const [a, b] of [[190, 45], [215, 38], [238, 47], [400, 60], [425, 54]]) circ(g, a, b, 18, '#fff');
+    rect(g, 55, 125, 370, 235, '#e3c79a'); poli(g, '#c8674a', 40, 125, 240, 55, 440, 125); circ(g, 240, 100, 15, '#ffd34d'); rect(g, 45, 120, 390, 14, '#a88458');
+    for (const p of [75, 155, 295, 375]) { rect(g, p, 145, 30, 200, '#f8ead0'); rect(g, p - 6, 137, 42, 12, '#cfae78'); rect(g, p - 6, 340, 42, 14, '#cfae78'); linea(g, '#0002', 3, p + 10, 152, p + 10, 336); linea(g, '#0002', 3, p + 20, 152, p + 20, 336); }
+    g.fillStyle = '#5a2530'; g.beginPath(); g.arc(240, 220, 45, Math.PI, 0); g.fill(); g.fillRect(195, 220, 90, 135);
+    rect(g, 0, 355, S, 125, '#b99a72'); for (let i = 0; i < 6; i++) linea(g, '#0002', 2, i * 96, 355, i * 130 - 80, 480); poli(g, '#a32c3e', 205, 355, 275, 355, 320, 480, 160, 480);
+    figura(g, 240, 395, 165, '#6a3d8f', '#a32c3e', { corona: 1, barba: '#2c1c14' });
+    figura(g, 95, 440, 165, '#a9adb8', '#b3263d', { casco: 1, lanza: 1 }); figura(g, 385, 440, 165, '#a9adb8', '#b3263d', { casco: 1, lanza: 1, mano: -1 }); } },
+  { n: 'La cabalgata de los Reyes', ok: '¡Han llegado! Y eso que había atasco en la Gran Vía.', lado: 4, mezcla: 34, seg: 210, d(g) {
+    cielo(g, '#141b52', '#c8628a', 21); poli(g, '#ffe9a055', 365, 70, 130, 25, 150, 55); poli(g, '#ffe9a088', 365, 75, 210, 40, 220, 60); estrella(g, 370, 72, 38, '#ffe48a');
+    monte(g, '#8b4b6b', 280, 25, .015, 2); monte(g, '#d2975a', 310, 16, .018, 0); monte(g, '#e3b374', 355, 10, .025, 1); palmera(g, 40, 320, 140); palmera(g, 445, 315, 105);
+    camello(g, 115, 345); camello(g, 245, 335); camello(g, 365, 345);
+    figura(g, 90, 460, 160, '#f5efe0', '#2f7a52', { corona: 1, barba: '#f3f3f3', regalo: '#d6304a' }); figura(g, 235, 465, 165, '#e2b23f', '#8f2f86', { corona: 1, barba: '#8a4a1f', regalo: '#3a6fc4' }); figura(g, 380, 460, 160, '#3a6fc4', '#c9432f', { corona: 1, piel: '#7a4a2c', barba: '#1d120b', regalo: '#4aa36a' }); } },
+  { n: 'El Nacimiento', ok: '¡Belén montado!', lado: 4, mezcla: 55, seg: 270, d(g) {
+    cielo(g, '#0a1238', '#3f4f96', 33); monte(g, '#27405a', 290, 26, .016, 1); monte(g, '#4f7040', 350, 10, .02, 0); palmera(g, 35, 360, 150); palmera(g, 450, 360, 135);
+    rect(g, 95, 165, 290, 225, '#5b3a20'); for (let i = 0; i < 9; i++) linea(g, '#0003', 3, 110 + i * 33, 170, 110 + i * 33, 385);
+    const d = g.createRadialGradient(240, 360, 10, 240, 360, 190); d.addColorStop(0, '#ffe08acc'); d.addColorStop(1, '#ffe08a00'); g.fillStyle = d; g.fillRect(95, 165, 290, 225);
+    rect(g, 88, 160, 17, 235, '#8a5c30'); rect(g, 375, 160, 17, 235, '#8a5c30'); poli(g, '#c79a4a', 62, 175, 240, 88, 418, 175, 400, 190, 240, 113, 80, 190);
+    for (let i = 0; i < 9; i++) { linea(g, '#a67c33', 3, 85 + i * 18, 172 - i * 8, 90 + i * 18, 182 - i * 8); linea(g, '#a67c33', 3, 395 - i * 18, 172 - i * 8, 390 - i * 18, 182 - i * 8); }
+    estrella(g, 240, 62, 42, '#ffe48a'); poli(g, '#ffe48a55', 225, 90, 255, 90, 300, 330, 180, 330);
+    rect(g, 0, 388, S, 92, '#a8834a'); const r = azar(5); for (let i = 0; i < 60; i++) { const a = r() * S, b = 395 + r() * 80; linea(g, '#e0bf6c', 2, a, b, a + 12, b - 4); }
+    bestia(g, 150, 372, '#8a5a3a', true, 1); bestia(g, 330, 372, '#77706c', false, -1);
+    figura(g, 140, 455, 165, '#d9647a', '#3a6fc4', { velo: '#dfeaff', halo: 1 }); figura(g, 345, 455, 175, '#7d5a99', '#c98b32', { barba: '#5a3a20', halo: 1, mano: -1, vara: 1 });
+    linea(g, '#7a4b22', 8, 205, 455, 272, 405); linea(g, '#7a4b22', 8, 275, 455, 208, 405); poli(g, '#f0cd6a', 192, 398, 288, 398, 272, 428, 208, 428);
+    g.fillStyle = '#fffaf0'; g.beginPath(); g.ellipse(248, 397, 31, 13, 0, 0, 7); g.fill(); circ(g, 213, 390, 13, '#f0c29d'); circ(g, 210, 389, 1.6, '#222'); circ(g, 217, 389, 1.6, '#222');
+    g.strokeStyle = '#ffe48a'; g.lineWidth = 3; g.beginPath(); g.arc(213, 390, 19, 0, 7); g.stroke(); oveja(g, 55, 462, 1); oveja(g, 432, 466, 1, -1); } },
+];
+
+/* ---------- Lógica ---------- */
+const PISTA = 8, tab = $('tablero');
+let nivel = 0, N = 3, celdas = [], hueco = 0, camino = [], piezas = [], resta = 0, total = 0, movs = 0, puntos = 0, fase = 'menu', ultimo = 0, alPulsar = iniciar;
+let record = 0; try { record = +localStorage.getItem('belen-salzillo-record') || 0; } catch (e) {}
+
+const vecinos = h => { const f = h / N | 0, c = h % N, v = []; if (f) v.push(h - N); if (f < N - 1) v.push(h + N); if (c) v.push(h - 1); if (c < N - 1) v.push(h + 1); return v; };
+const resuelto = () => celdas.every((p, i) => p === i);
+// Mueve el hueco a una celda vecina. «camino» guarda cómo volver a la solución (sirve para la pista).
+function paso(dest) {
+  if (camino.length && camino[camino.length - 1] === dest) camino.pop(); else camino.push(hueco);
+  celdas[hueco] = celdas[dest]; celdas[dest] = N * N - 1; hueco = dest;
+}
+function cargar(i) {
+  const e = ESCENAS[i]; nivel = i; N = e.lado; total = resta = e.seg; movs = 0;
+  const lienzo = document.createElement('canvas'); lienzo.width = lienzo.height = S; e.d(lienzo.getContext('2d'));
+  $('modelo').getContext('2d').drawImage(lienzo, 0, 0, 152, 152);
+  const url = `url(${lienzo.toDataURL()})`;
+  celdas = [...Array(N * N).keys()]; hueco = N * N - 1; camino = [];
+  while (camino.length < e.mezcla) {
+    const prev = camino[camino.length - 1], v = vecinos(hueco).filter(d => d !== prev);
+    paso(v[Math.random() * v.length | 0]);
+  }
+  if (resuelto()) return cargar(i);
+  tab.innerHTML = ''; tab.classList.remove('hecho');
+  piezas = celdas.map((_, p) => {
+    const d = document.createElement('div'); d.className = 'pieza'; d.dataset.p = p;
+    d.style.cssText = `width:${100 / N}%;height:${100 / N}%;background-size:${N * 100}%;background-position:${(p % N) * 100 / (N - 1)}% ${(p / N | 0) * 100 / (N - 1)}%`;
+    d.style.backgroundImage = url; d.innerHTML = `<span>${p + 1}</span>`; tab.appendChild(d); return d;
+  });
+  $('escena').textContent = `Escena ${i + 1}/${ESCENAS.length}: ${e.n}`; $('aviso').textContent = 'Fíjate en el modelo de arriba 👆';
+  colocar(); hud();
+}
+function colocar() {
+  celdas.forEach((p, i) => { const s = piezas[p].style; s.left = (i % N) * 100 / N + '%'; s.top = (i / N | 0) * 100 / N + '%'; s.display = p === N * N - 1 && fase !== 'hecho' ? 'none' : ''; });
+}
+function hud() {
+  $('datos').innerHTML = `⭐ ${puntos} · 🏆 ${record}<br>⏱️ ${Math.ceil(resta)} s · 👣 ${movs}`;
+  const t = $('tiempo'); t.style.transform = `scaleX(${Math.max(0, resta / total)})`; t.className = resta < 20 ? 'poco' : '';
+}
+function capa(t, m, b, f) { $('tit').textContent = t; $('msg').innerHTML = m; $('dato').style.display = 'none'; $('jugar').textContent = b; alPulsar = f; $('capa').classList.remove('oculta'); $('jugar').focus({ preventScroll: true }); }
+function guardar() { const n = puntos > record; if (n) { record = puntos; try { localStorage.setItem('belen-salzillo-record', record); } catch (e) {} } return n ? '<br>🏆 ¡Nuevo récord!' : ''; }
+function empezar(i) { fase = 'juego'; cargar(i); $('capa').classList.add('oculta'); $('jugar').blur(); ultimo = performance.now(); requestAnimationFrame(bucle); }
+function iniciar() { puntos = 0; empezar(0); }
+function tras() {
+  colocar();
+  if (resuelto()) {
+    fase = 'hecho'; tab.classList.add('hecho'); colocar();
+    const g = 100 * (nivel + 1) + Math.ceil(resta) * 5; puntos += g; hud(); $('aviso').textContent = `¡Escena completa! +${g} ⭐`;
+    setTimeout(() => {
+      if (nivel + 1 < ESCENAS.length) capa('✨ ' + ESCENAS[nivel].n, `${ESCENAS[nivel].ok}<br><br>+${g} puntos · Total: <b>${puntos}</b>`, 'Siguiente escena', () => empezar(nivel + 1));
+      else { const n = guardar(); capa('🌟 ¡Belén montado!', `¡Olé tú! Las cinco escenas en su sitio y sin perder ni un borrego.<br><br>Puntos: <b>${puntos}</b><br>Récord: <b>${record}</b>${n}`, 'Montarlo otra vez', iniciar); }
+    }, 1700);
+  } else hud();
+}
+function tocar(i) { // celda pulsada: mueve toda la fila o columna hasta el hueco
+  if (fase !== 'juego' || i === hueco) return;
+  const f = i / N | 0, c = i % N, hf = hueco / N | 0, hc = hueco % N;
+  if (f !== hf && c !== hc) { $('aviso').textContent = 'Esa no llega al hueco, pijo'; return; }
+  const d = f === hf ? Math.sign(c - hc) : Math.sign(f - hf) * N;
+  while (hueco !== i) { paso(hueco + d); movs++; }
+  $('aviso').textContent = ''; tras();
+}
+function pista() {
+  if (fase !== 'juego') return;
+  if (resta <= PISTA) { $('aviso').textContent = '¡No queda vela para más pistas!'; return; }
+  resta -= PISTA; movs++; paso(camino[camino.length - 1]); $('aviso').textContent = '🕯️ Pieza bien movida'; tras();
+}
+function perder() {
+  fase = 'menu'; resta = 0; hud(); const n = guardar();
+  capa('🕯️ ¡Se apagó la vela!', `Te has quedado a medias en «${ESCENAS[nivel].n}», acho. ¡Y las visitas subiendo por la escalera!<br><br>Escenas montadas: <b>${nivel}</b> de ${ESCENAS.length}<br>Puntos: <b>${puntos}</b><br>Récord: <b>${record}</b>${n}`, 'Volver a jugar', iniciar);
+}
+function bucle(t) {
+  if (fase !== 'juego') return;
+  resta -= Math.max(0, Math.min((t - ultimo) / 1000, .25)); ultimo = t;
+  if (resta <= 0) return perder();
+  hud(); requestAnimationFrame(bucle);
+}
+tab.addEventListener('pointerdown', e => { const d = e.target.closest('.pieza'); if (d) { e.preventDefault(); tocar(celdas.indexOf(+d.dataset.p)); } });
+$('pista').addEventListener('click', () => { pista(); $('pista').blur(); });
+$('jugar').addEventListener('click', () => alPulsar());
+addEventListener('keydown', e => {
+  if (fase !== 'juego') return;
+  const f = hueco / N | 0, c = hueco % N; let i = -1;
+  if (e.key === 'ArrowUp' && f < N - 1) i = hueco + N;
+  if (e.key === 'ArrowDown' && f > 0) i = hueco - N;
+  if (e.key === 'ArrowLeft' && c < N - 1) i = hueco + 1;
+  if (e.key === 'ArrowRight' && c > 0) i = hueco - 1;
+  if (e.key.startsWith('Arrow')) e.preventDefault();
+  if (i >= 0) tocar(i); else if (e.key.toLowerCase() === 'p' && !e.repeat) pista();
+});
+cargar(0);
+</script>
+</body>
+</html>

@@ -45,6 +45,21 @@
       "emoji": "🫒",
       "color": "#9acd32",
       "ruta": "games/hueso-de-oliva/"
+    },
+    {
+      "id": "belen-de-salzillo",
+      "numero": 4,
+      "fecha": "2026-12-21",
+      "titulo": "¡Monta el Belén, Acho!",
+      "descripcion": "Desliza las piezas y recompón cinco escenas del belén antes de que se apague la vela.",
+      "tema": "Belenes de Salzillo",
+      "dato": "El Belén de Salzillo, con 556 piezas, fue un encargo del noble Jesualdo Riquelme y Fontes: Francisco Salzillo trabajó en él desde 1776 hasta su muerte en 1783 y su discípulo Roque López lo completó hacia 1800. Se puede ver en el Museo Salzillo de Murcia.",
+      "genero": "puzle",
+      "mecanica": "puzle deslizante de piezas",
+      "controles": "Toca las piezas / Flechas (P: pista)",
+      "emoji": "🌟",
+      "color": "#f0c75e",
+      "ruta": "games/belen-de-salzillo/"
     }
   ]
 }
