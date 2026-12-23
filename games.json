@@ -60,6 +60,21 @@
       "emoji": "🌟",
       "color": "#f0c75e",
       "ruta": "games/belen-de-salzillo/"
+    },
+    {
+      "id": "auroros-de-la-huerta",
+      "numero": 5,
+      "fecha": "2026-12-23",
+      "titulo": "¡Despierta, Huertano!",
+      "descripcion": "Responde con tu campana las tonadas del coro de enfrente, cada vez más largas, hasta que salga el sol.",
+      "tema": "Los Auroros de la huerta de Murcia",
+      "dato": "Los auroros de la huerta de Murcia son coros que cantan a varias voces con una campana de mano como único instrumento. En Navidad salen de madrugada, desde la «despierta» de la Purísima (8 de diciembre) hasta Reyes, cantando aguilandos por los carriles de la huerta y llamando a la misa de la aurora.",
+      "genero": "memoria",
+      "mecanica": "repetir secuencias de sonidos (Simón dice)",
+      "controles": "Toca las campanas / Teclas 1-4 o A S D F",
+      "emoji": "🔔",
+      "color": "#ffd36b",
+      "ruta": "games/auroros-de-la-huerta/"
     }
   ]
 }

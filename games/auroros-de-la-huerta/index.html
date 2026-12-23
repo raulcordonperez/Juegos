@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡Despierta, Huertano!</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; }
+  body { font-family:system-ui,sans-serif; color:#fff; min-height:100vh; min-height:100dvh; user-select:none; -webkit-user-select:none; overflow-x:hidden;
+         background:linear-gradient(to bottom, var(--c1,#0b1030), var(--c2,#1d2456)); transition:background 1s; }
+  #volver { position:fixed; top:10px; left:10px; color:#fff; background:#0008; padding:6px 12px; border-radius:999px; text-decoration:none; font-size:14px; z-index:5; }
+  #juego { width:min(94vw,480px); margin:0 auto; padding-top:52px; display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #hud { width:100%; display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; font-size:.95rem; }
+  #vidas { letter-spacing:2px; }
+  #cielo { width:100%; height:110px; position:relative; border-radius:12px; overflow:hidden; background:#0003; }
+  #astro { position:absolute; font-size:34px; transition:left 1s, top 1s; }
+  #huerta { position:absolute; bottom:0; left:0; right:0; font-size:24px; text-align:center; letter-spacing:4px; line-height:1; padding-bottom:4px; }
+  #mensaje { min-height:1.6em; font-weight:700; font-size:1.1rem; text-align:center; }
+  #campanas { display:grid; grid-template-columns:1fr 1fr; gap:14px; width:100%; touch-action:manipulation; }
+  .campana { aspect-ratio:1.15; border:0; border-radius:22px; font-size:clamp(40px,13vw,64px); cursor:pointer; position:relative; color:#fff;
+             box-shadow:0 6px 0 #0006, inset 0 -8px 0 #0003; transition:transform .08s, filter .08s, box-shadow .08s; filter:brightness(.72) saturate(.85); }
+  .campana small { position:absolute; bottom:8px; right:12px; font-size:12px; opacity:.75; font-weight:700; }
+  .campana.luz { filter:brightness(1.25) saturate(1.2); transform:translateY(3px) rotate(-8deg); box-shadow:0 3px 0 #0006, 0 0 28px #fff8; }
+  .campana:disabled { cursor:default; }
+  #c0 { background:#d9a520; } #c1 { background:#c0392b; } #c2 { background:#2e86c1; } #c3 { background:#27ae60; }
+  #barra { width:100%; height:8px; background:#0006; border-radius:9px; overflow:hidden; }
+  #tiempo { height:100%; width:100%; background:#ffd36b; }
+  #capa { position:fixed; inset:0; background:#070b22f2; text-align:center; padding:52px 20px 20px; z-index:4; overflow:auto; display:flex; }
+  #capa.oculta { display:none; }
+  #caja { margin:auto; display:flex; flex-direction:column; align-items:center; gap:14px; max-width:480px; }
+  #capa h1 { font-size:1.9rem; }
+  #capa p { line-height:1.45; }
+  .dato { background:#fff2; border-left:4px solid #ffd36b; padding:10px 14px; border-radius:8px; font-size:.95rem; text-align:left; }
+  #jugar { font-size:1.2rem; padding:13px 30px; border:0; border-radius:999px; background:#ffd36b; color:#2c1c05; font-weight:700; cursor:pointer; }
+</style>
+</head>
+<body>
+<a id="volver" href="/">← Volver al arcade</a>
+<main id="juego">
+  <div id="hud"><span>🔔 Ronda: <b id="ronda">0</b></span><span id="vidas">🎶🎶🎶</span><span>🏆 Récord: <b id="record">0</b></span></div>
+  <div id="cielo"><div id="astro">🌙</div><div id="huerta">🏠🌳🏠🌴🏠🍋🏠</div></div>
+  <div id="mensaje">&nbsp;</div>
+  <div id="campanas">
+    <button class="campana" id="c0" data-i="0" aria-label="Campana grave">🔔<small>1</small></button>
+    <button class="campana" id="c1" data-i="1" aria-label="Campana media">🔔<small>2</small></button>
+    <button class="campana" id="c2" data-i="2" aria-label="Campana alta">🔔<small>3</small></button>
+    <button class="campana" id="c3" data-i="3" aria-label="Campana aguda">🔔<small>4</small></button>
+  </div>
+  <div id="barra"><div id="tiempo"></div></div>
+</main>
+
+<div id="capa"><div id="caja">
+  <h1 id="titulo">🔔 ¡Despierta, Huertano!</h1>
+  <div id="texto">
+    <p>Es madrugada en la huerta y sales con tu campana de auroros. El <b>coro de enfrente</b> toca una tonada y tu coro tiene que <b>responderla igualica</b>, campana a campana. Cada ronda la tonada crece una nota. ¡Aguanta hasta que salga el sol y llegue la misa de la aurora!</p>
+    <p>Toca las campanas o usa las teclas <b>1 2 3 4</b> (o <b>A S D F</b>). Tienes 3 fallos antes de que el coro se quede ronco, ¡acho!</p>
+  </div>
+  <p class="dato">📜 <b>¿Sabías que…?</b> Los auroros de la huerta de Murcia son coros que cantan a varias voces con una campana de mano como único instrumento. En Navidad salen de madrugada, desde la «despierta» de la Purísima (8 de diciembre) hasta Reyes, cantando aguilandos por los carriles de la huerta y llamando a la misa de la aurora.</p>
+  <button id="jugar">¡A cantar!</button>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const botones = [...document.querySelectorAll('.campana')];
+const FRECS = [392, 494, 587, 784]; // sol, si, re, sol agudo
+const AMANECER = 12; // rondas hasta que sale el sol
+let ctx = null, secuencia = [], pos = 0, ronda = 0, vidas = 3, estado = 'inicio', limite = 0, raf = 0;
+let record = 0;
+try { record = +localStorage.getItem('record-auroros') || 0; } catch (e) {}
+$('record').textContent = record;
+
+function sonido(i, dur = 0.45) {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const t = ctx.currentTime, f = FRECS[i];
+    [[1, 0.5], [2.76, 0.18], [5.4, 0.08]].forEach(([m, v]) => {
+      const o = ctx.createOscillator(), g = ctx.createGain();
+      o.type = 'sine'; o.frequency.value = f * m;
+      g.gain.setValueAtTime(v * 0.6, t);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur * (m === 1 ? 2 : 1));
+      o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + dur * 2);
+    });
+  } catch (e) {}
+}
+function ruido() {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain(), t = ctx.currentTime;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(160, t); o.frequency.linearRampToValueAtTime(80, t + .4);
+    g.gain.setValueAtTime(.2, t); g.gain.exponentialRampToValueAtTime(.0001, t + .45);
+    o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + .5);
+  } catch (e) {}
+}
+function iluminar(i, ms) {
+  botones[i].classList.add('luz'); sonido(i);
+  setTimeout(() => botones[i].classList.remove('luz'), ms);
+}
+const espera = ms => new Promise(r => setTimeout(r, ms));
+function activar(on) { botones.forEach(b => b.disabled = !on); }
+
+function pintarCielo() {
+  const p = Math.min(1, ronda / AMANECER);
+  const mezcla = (a, b) => a.map((v, k) => Math.round(v + (b[k] - v) * p));
+  const c1 = mezcla([11, 16, 48], [255, 170, 110]), c2 = mezcla([29, 36, 86], [255, 226, 160]);
+  document.body.style.setProperty('--c1', `rgb(${c1})`);
+  document.body.style.setProperty('--c2', `rgb(${c2})`);
+  const astro = $('astro');
+  astro.textContent = p < 0.5 ? '🌙' : (p < 1 ? '🌅' : '☀️');
+  astro.style.left = (8 + p * 78) + '%';
+  astro.style.top = (p < 0.5 ? 8 : 60 - (p - 0.5) * 110) + 'px';
+}
+function pintarHud() {
+  $('ronda').textContent = ronda;
+  $('vidas').textContent = '🎶'.repeat(vidas) + '🥴'.repeat(3 - vidas);
+}
+
+async function turnoCoro(repetir) {
+  estado = 'coro'; activar(false); cancelAnimationFrame(raf); $('tiempo').style.width = '100%';
+  if (!repetir) secuencia.push(Math.floor(Math.random() * 4));
+  $('mensaje').textContent = repetir ? '🔁 El coro de enfrente lo repite…' : '👂 Escucha al coro de enfrente…';
+  await espera(700);
+  const paso = Math.max(260, 620 - ronda * 28);
+  for (const i of secuencia) {
+    if (estado !== 'coro') return;
+    iluminar(i, paso * 0.7);
+    await espera(paso);
+  }
+  if (estado !== 'coro') return;
+  pos = 0; estado = 'jugador'; activar(true);
+  $('mensaje').textContent = '🔔 ¡Te toca, responde!';
+  reloj();
+}
+function reloj() {
+  limite = performance.now() + 2600 + secuencia.length * 700;
+  const total = limite - performance.now();
+  cancelAnimationFrame(raf);
+  const tic = () => {
+    if (estado !== 'jugador') return;
+    const queda = limite - performance.now();
+    $('tiempo').style.width = Math.max(0, queda / total * 100) + '%';
+    if (queda <= 0) return fallo('⏰ ¡Te has dormío en el carril!');
+    raf = requestAnimationFrame(tic);
+  };
+  raf = requestAnimationFrame(tic);
+}
+function pulsar(i) {
+  if (estado !== 'jugador') return;
+  iluminar(i, 180);
+  if (i !== secuencia[pos]) return fallo('❌ ¡Esa campana no era, pijo!');
+  pos++;
+  reloj();
+  if (pos === secuencia.length) {
+    estado = 'coro'; activar(false); cancelAnimationFrame(raf);
+    ronda++; pintarHud(); pintarCielo();
+    const frases = ['👏 ¡Bien cantao!', '🎵 ¡Así se despierta la huerta!', '🍋 ¡Hasta los limoneros aplauden!', '🏠 ¡Se encienden luces en las barracas!'];
+    $('mensaje').textContent = ronda === AMANECER ? '🌅 ¡Ha salido el sol! A la misa de la aurora… ¡pero sigue si puedes!' : frases[ronda % frases.length];
+    setTimeout(() => turnoCoro(false), ronda === AMANECER ? 1800 : 900);
+  }
+}
+function fallo(txt) {
+  estado = 'coro'; activar(false); cancelAnimationFrame(raf); ruido();
+  vidas--; pintarHud();
+  $('mensaje').textContent = txt;
+  if (vidas <= 0) return setTimeout(fin, 1100);
+  setTimeout(() => turnoCoro(true), 1300);
+}
+function fin() {
+  estado = 'fin';
+  const nuevo = ronda > record;
+  if (nuevo) { record = ronda; try { localStorage.setItem('record-auroros', record); } catch (e) {} }
+  $('record').textContent = record;
+  $('titulo').textContent = ronda >= AMANECER ? '☀️ ¡Has llegado a la aurora!' : '🥴 ¡El coro se ha quedao ronco!';
+  $('texto').innerHTML = `<p>Has respondido <b>${ronda}</b> ronda${ronda === 1 ? '' : 's'} (la tonada más larga: ${Math.max(0, secuencia.length - 1)} campanas).</p>` +
+    (nuevo && ronda > 0 ? '<p>🏆 ¡Nuevo récord! Ya te llaman de todas las pedanías.</p>' : `<p>Tu récord: <b>${record}</b>. ¡Una despierta más y lo bates!</p>`) +
+    (ronda < AMANECER ? `<p>Para que salga el sol hacen falta ${AMANECER} rondas.</p>` : '');
+  $('jugar').textContent = '¡Otra despierta!';
+  $('capa').classList.remove('oculta');
+}
+function empezar() {
+  sonido(0, 0.05);
+  secuencia = []; pos = 0; ronda = 0; vidas = 3;
+  pintarHud(); pintarCielo();
+  $('capa').classList.add('oculta');
+  turnoCoro(false);
+}
+
+botones.forEach(b => b.addEventListener('pointerdown', e => { e.preventDefault(); pulsar(+b.dataset.i); }));
+$('jugar').addEventListener('click', empezar);
+const teclas = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, s: 1, d: 2, f: 3 };
+addEventListener('keydown', e => {
+  const k = e.key.toLowerCase();
+  if (k in teclas) { e.preventDefault(); pulsar(teclas[k]); }
+  else if ((k === 'enter' || k === ' ') && estado !== 'coro' && estado !== 'jugador') { e.preventDefault(); empezar(); }
+});
+activar(false); pintarCielo();
+</script>
+</body>
+</html>
