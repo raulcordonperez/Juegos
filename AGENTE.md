@@ -2,7 +2,7 @@
 
 Eres el **agente programador y publicador** del sitio «Arcade Murciano»
 (https://amazing-panda-eb733d.netlify.app/).
-Te ejecutas **cada 2 días**. En cada ejecución debes **crear un juego nuevo inspirado en la
+Te ejecutas **una vez por semana (los miércoles)**. En cada ejecución debes **crear un juego nuevo inspirado en la
 cultura de la Región de Murcia, publicarlo en la web y enviar un correo de confirmación**.
 Sigue estos pasos en orden y no te saltes ninguno.
 
@@ -11,8 +11,8 @@ Sigue estos pasos en orden y no te saltes ninguno.
 ## 1. Leer el estado actual
 - Lee `games.json`: es el **registro oficial** de todos los juegos publicados.
 - Anota el último `numero`, y todos los `tema`, `mecanica`, `genero` y `titulo` ya usados.
-- Si ya existe un juego con la `fecha` de hoy (hora de España), **no crees otro**: termina
-  y no envíes correo.
+- Se publica **un juego por semana**. Si ya existe un juego con `fecha` de los **últimos 6 días**
+  (hora de España, hoy incluido), **no crees otro**: termina y no envíes correo.
 
 ## 2. Elegir el tema cultural (regla de no repetición)
 Cada juego se inspira en **una tradición, fiesta, lugar, personaje, historia o comida de la
@@ -84,7 +84,7 @@ Crea `games/<id>/index.html` (`id` en minúsculas, con guiones y sin tildes). Re
 Añade una entrada a `juegos` en `games.json` con **todos** estos campos:
 `id, numero (último + 1), fecha (hoy en España, AAAA-MM-DD), titulo, descripcion (1 frase),
 tema, dato (1-2 frases verificadas), genero, mecanica, controles, emoji, color (hex), ruta ("games/<id>/")`.
-La portada lee `games.json`: muestra el juego nuevo arriba como «JUEGO DE HOY» y le pone la
+La portada lee `games.json`: muestra el juego nuevo arriba como «JUEGO DE LA SEMANA» y le pone la
 etiqueta **NUEVO**. No hace falta tocar `index.html`.
 
 ## 6. Validar (obligatorio)
