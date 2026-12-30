@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>¡Arriba, Caballo del Vino!</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html,body { height:100%; }
+  body { font-family:system-ui,sans-serif; color:#fff; background:linear-gradient(#4a1029,#1d0712); min-height:100vh; min-height:100dvh;
+         user-select:none; -webkit-user-select:none; overflow-x:hidden; touch-action:manipulation; }
+  #volver { position:fixed; top:10px; left:10px; color:#fff; background:#0008; padding:6px 12px; border-radius:999px; text-decoration:none; font-size:14px; z-index:5; }
+  #juego { width:min(96vw,520px); margin:0 auto; padding-top:52px; display:flex; flex-direction:column; align-items:center; gap:8px; }
+  #hud { width:100%; display:flex; justify-content:space-between; font-variant-numeric:tabular-nums; font-size:.95rem; gap:6px; flex-wrap:wrap; }
+  canvas { width:100%; border-radius:14px; background:#87c5e8; display:block; }
+  #mensaje { min-height:1.5em; font-weight:800; font-size:1.15rem; text-align:center; }
+  #boton { width:100%; padding:20px; font-size:1.4rem; font-weight:800; border:0; border-radius:18px; background:#c8102e; color:#fff;
+           box-shadow:0 6px 0 #6d0618; cursor:pointer; touch-action:manipulation; }
+  #boton:active { transform:translateY(4px); box-shadow:0 2px 0 #6d0618; }
+  #capa { position:fixed; inset:0; background:#1d0712f2; text-align:center; padding:52px 20px 20px; z-index:4; overflow:auto; display:flex; }
+  #capa.oculta { display:none; }
+  #caja { margin:auto; display:flex; flex-direction:column; align-items:center; gap:14px; max-width:500px; }
+  #capa h1 { font-size:1.9rem; }
+  #capa p { line-height:1.45; }
+  .dato { background:#fff2; border-left:4px solid #f4c430; padding:10px 14px; border-radius:8px; font-size:.95rem; text-align:left; }
+  #jugar { font-size:1.2rem; padding:13px 30px; border:0; border-radius:999px; background:#f4c430; color:#3a0a18; font-weight:800; cursor:pointer; }
+</style>
+</head>
+<body>
+<a id="volver" href="/">← Volver al arcade</a>
+<main id="juego">
+  <div id="hud"><span>⏱️ <b id="tiempo">32.0</b> s</span><span>📏 <b id="metros">0</b>/80 m</span><span>⭐ <b id="puntos">0</b></span><span>🏆 <b id="record">0</b></span></div>
+  <canvas id="cuesta" width="520" height="300"></canvas>
+  <canvas id="pista" width="520" height="70"></canvas>
+  <div id="mensaje">&nbsp;</div>
+  <button id="boton">🥁 ¡AL COMPÁS!</button>
+</main>
+
+<div id="capa"><div id="caja">
+  <h1 id="titulo">🐎 ¡Arriba, Caballo del Vino!</h1>
+  <div id="texto">
+    <p>Eres uno de los <b>cuatro mozos</b> que corren agarrados a tu caballo, con su capa bordada, cuesta arriba hasta el <b>castillo de Caravaca</b>. ¡Es contrarreloj!</p>
+    <p>Los golpes de tambor llegan por la pista de abajo. Pulsa <b>justo cuando el tambor pase por el círculo</b> (botón, toque en pantalla o tecla <b>Espacio</b>). Al compás, el caballo sube; si fallas o pulsas a destiempo, ¡pijo, que se os va para atrás! El ritmo se acelera al acercarte arriba.</p>
+    <p>Llega a los <b>80 metros</b> antes de que acabe el tiempo. Los segundos que te sobren son puntos extra.</p>
+  </div>
+  <p class="dato">📜 <b>¿Sabías que…?</b> Cada 2 de mayo, en las fiestas de la Vera Cruz de Caravaca de la Cruz, los Caballos del Vino suben a toda velocidad la cuesta del castillo, cada uno acompañado por cuatro mozos a pie, en una carrera contrarreloj; también se premian sus enjaezamientos bordados. La fiesta, que recuerda la leyenda de unos vecinos que cruzaron el cerco enemigo con un caballo cargado de vino, es Patrimonio Cultural Inmaterial de la Humanidad desde 2020.</p>
+  <button id="jugar">¡A correr la cuesta!</button>
+</div></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const cv = $('cuesta'), cx = cv.getContext('2d');
+const pv = $('pista'), px = pv.getContext('2d');
+const META = 80, TIEMPO = 32;
+let record = 0;
+try { record = +localStorage.getItem('record-caballos-del-vino') || 0; } catch (e) {}
+$('record').textContent = record;
+
+let estado = 'inicio', t0 = 0, ahora = 0, metros = 0, puntos = 0, combo = 0, fallosSeguidos = 0;
+let golpes = [], proximo = 0, ultimoFrame = 0, mensajeHasta = 0, sacudida = 0, polvo = [];
+let ac = null;
+
+function audio() {
+  if (!ac) { try { ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (ac && ac.state === 'suspended') ac.resume();
+}
+function sonido(freq, dur, tipo = 'sine', vol = .3) {
+  if (!ac) return;
+  const o = ac.createOscillator(), g = ac.createGain();
+  o.type = tipo; o.frequency.setValueAtTime(freq, ac.currentTime);
+  o.frequency.exponentialRampToValueAtTime(Math.max(40, freq * .5), ac.currentTime + dur);
+  g.gain.setValueAtTime(vol, ac.currentTime); g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + dur);
+  o.connect(g).connect(ac.destination); o.start(); o.stop(ac.currentTime + dur);
+}
+
+// Tempo sube con la altura: de 96 a 156 pulsaciones por minuto
+const intervalo = () => 60 / (96 + 60 * Math.min(1, metros / META));
+const VIAJE = 1.6; // segundos que tarda un tambor en cruzar la pista
+
+function mensaje(txt, col = '#fff') { $('mensaje').textContent = txt; $('mensaje').style.color = col; mensajeHasta = ahora + .7; }
+
+function empezar() {
+  audio();
+  estado = 'jugando'; metros = 0; puntos = 0; combo = 0; fallosSeguidos = 0; golpes = []; polvo = [];
+  t0 = performance.now() / 1000; ahora = 0; proximo = 1.2;
+  $('capa').classList.add('oculta'); mensaje('¡Vamos, mozos!', '#f4c430');
+  ultimoFrame = performance.now(); requestAnimationFrame(bucle);
+}
+
+function pulsar() {
+  if (estado !== 'jugando') return;
+  audio();
+  // busca el tambor pendiente más cercano al círculo
+  let mejor = null, dif = 1e9;
+  for (const g of golpes) if (!g.hecho) { const d = Math.abs(g.t - ahora); if (d < dif) { dif = d; mejor = g; } }
+  if (mejor && dif <= .07) acierto(mejor, 'perfecto');
+  else if (mejor && dif <= .15) acierto(mejor, 'bien');
+  else { fallo('¡A destiempo!'); }
+}
+function acierto(g, tipo) {
+  g.hecho = true; g.res = tipo; combo++; fallosSeguidos = 0;
+  const mult = 1 + Math.floor(combo / 8);
+  if (tipo === 'perfecto') { metros += 2.2; puntos += 100 * mult; mensaje(combo > 4 ? `¡Perfecto! x${mult} (${combo})` : '¡Perfecto!', '#7dff9b'); sonido(220, .12, 'triangle', .45); }
+  else { metros += 1.4; puntos += 50 * mult; mensaje('¡Bien!', '#cfe8ff'); sonido(180, .1, 'triangle', .35); }
+  for (let i = 0; i < 4; i++) polvo.push({ x: 0, y: 0, vx: -Math.random() * 40 - 10, vy: -Math.random() * 30, v: .6 });
+  if (metros >= META) { metros = META; fin(true); }
+}
+function fallo(txt) {
+  combo = 0; fallosSeguidos++;
+  const atras = fallosSeguidos >= 3 ? 3 : 1;
+  metros = Math.max(0, metros - atras); sacudida = .3;
+  mensaje(fallosSeguidos >= 3 ? '¡Acho, que se os va el caballo!' : txt, '#ff8a8a');
+  sonido(90, .2, 'sawtooth', .15);
+}
+
+function fin(llegado) {
+  estado = 'fin';
+  const sobra = Math.max(0, TIEMPO - ahora);
+  if (llegado) puntos += Math.round(sobra * 100);
+  const nuevo = puntos > record;
+  if (nuevo) { record = puntos; try { localStorage.setItem('record-caballos-del-vino', record); } catch (e) {} }
+  $('record').textContent = record; $('puntos').textContent = puntos;
+  $('titulo').textContent = llegado ? '🏰 ¡Arriba del castillo!' : '⌛ ¡Se acabó el tiempo!';
+  $('texto').innerHTML = llegado
+    ? `<p>¡Llegasteis en <b>${ahora.toFixed(2)} s</b>! Os sobraron ${sobra.toFixed(1)} s.</p><p>Puntos: <b>${puntos}</b>${nuevo ? ' — 🏆 ¡Nuevo récord!' : ''}</p><p>La peña os saca a hombros. ¡Qué caballo más apañao!</p>`
+    : `<p>Os quedasteis a <b>${(META - metros).toFixed(1)} m</b> del castillo.</p><p>Puntos: <b>${puntos}</b>${nuevo ? ' — 🏆 ¡Nuevo récord!' : ''}</p><p>¡Pijo, más compás y menos almuerzo para el año que viene!</p>`;
+  $('jugar').textContent = '¡Otra carrera!';
+  $('capa').classList.remove('oculta');
+  sonido(llegado ? 520 : 140, .5, 'triangle', .3);
+}
+
+function bucle(ms) {
+  if (estado !== 'jugando') { dibujar(0); return; }
+  const dt = Math.min(.05, (ms - ultimoFrame) / 1000); ultimoFrame = ms;
+  ahora = ms / 1000 - t0;
+  while (proximo < ahora + VIAJE) { golpes.push({ t: proximo, hecho: false }); proximo += intervalo(); }
+  for (const g of golpes) if (!g.hecho && ahora - g.t > .15) { g.hecho = true; g.res = 'fallo'; fallo('¡Se te pasó el golpe!'); }
+  // tic del tambor cuando pasa por el círculo
+  for (const g of golpes) if (!g.sonado && ahora >= g.t) { g.sonado = true; sonido(70, .15, 'sine', .25); }
+  golpes = golpes.filter(g => ahora - g.t < .6);
+  for (const p of polvo) { p.x += p.vx * dt; p.y += p.vy * dt; p.v -= dt; }
+  polvo = polvo.filter(p => p.v > 0);
+  sacudida = Math.max(0, sacudida - dt);
+  if (ahora > mensajeHasta) $('mensaje').innerHTML = '&nbsp;';
+  const resto = TIEMPO - ahora;
+  $('tiempo').textContent = Math.max(0, resto).toFixed(1);
+  $('metros').textContent = Math.floor(metros);
+  $('puntos').textContent = puntos;
+  dibujar(dt);
+  if (resto <= 0) { fin(false); return; }
+  requestAnimationFrame(bucle);
+}
+
+let paso = 0;
+function dibujar(dt) {
+  const W = cv.width, H = cv.height;
+  cx.clearRect(0, 0, W, H);
+  // cielo y sol
+  cx.fillStyle = '#ffe9a8'; cx.beginPath(); cx.arc(W - 170, 45, 24, 0, 7); cx.fill();
+  // montes lejanos
+  cx.fillStyle = '#9bb38a'; cx.beginPath(); cx.moveTo(0, 190); cx.lineTo(120, 130); cx.lineTo(260, 180); cx.lineTo(400, 120); cx.lineTo(W, 170); cx.lineTo(W, H); cx.lineTo(0, H); cx.fill();
+  // cuesta
+  const x0 = 30, y0 = H - 30, x1 = W - 110, y1 = 95;
+  cx.fillStyle = '#c99a5b'; cx.beginPath(); cx.moveTo(0, H); cx.lineTo(x0, y0); cx.lineTo(x1, y1); cx.lineTo(W, y1); cx.lineTo(W, H); cx.fill();
+  cx.strokeStyle = '#8a6334'; cx.lineWidth = 4; cx.beginPath(); cx.moveTo(x0, y0); cx.lineTo(x1, y1); cx.stroke();
+  // público a los lados
+  cx.font = '16px serif';
+  for (let i = 1; i < 10; i++) { const f = i / 10; cx.fillText(i % 2 ? '🙌' : '👏', x0 + (x1 - x0) * f + 6, y0 + (y1 - y0) * f + 26); }
+  // castillo y bandera
+  cx.font = '64px serif'; cx.fillText('🏰', x1 + 14, y1 - 4);
+  // caballo
+  const f = metros / META;
+  const hx = x0 + (x1 - x0) * f, hy = y0 + (y1 - y0) * f;
+  paso += dt * (estado === 'jugando' ? 14 : 0);
+  const bote = Math.abs(Math.sin(paso)) * 4;
+  const sx = sacudida > 0 ? Math.sin(sacudida * 80) * 4 : 0;
+  // polvo
+  cx.fillStyle = '#e8d2a8';
+  for (const p of polvo) { cx.globalAlpha = Math.max(0, p.v); cx.beginPath(); cx.arc(hx - 20 + p.x, hy - 6 + p.y, 6, 0, 7); cx.fill(); }
+  cx.globalAlpha = 1;
+  cx.save(); cx.translate(hx + sx, hy - bote);
+  cx.rotate(Math.atan2(y1 - y0, x1 - x0));
+  // mozos
+  cx.font = '22px serif';
+  cx.save(); cx.scale(-1, 1); cx.fillText('🏃', -6, -4); cx.fillText('🏃', -52, -4); cx.restore();
+  // caballo mirando a la derecha
+  cx.save(); cx.scale(-1, 1); cx.font = '44px serif'; cx.fillText('🐎', -48, -8); cx.restore();
+  // capa bordada
+  cx.fillStyle = '#c8102e'; cx.fillRect(-2, -38, 30, 16);
+  cx.fillStyle = '#f4c430'; cx.fillRect(-2, -26, 30, 3);
+  cx.font = '9px serif'; cx.fillText('✦', 8, -27);
+  cx.font = '22px serif';
+  cx.save(); cx.scale(-1, 1); cx.fillText('🏃', -30, 6); cx.fillText('🏃', -64, 6); cx.restore();
+  cx.restore();
+  // barra de progreso
+  cx.fillStyle = '#0005'; cx.fillRect(10, 10, 160, 10);
+  cx.fillStyle = '#f4c430'; cx.fillRect(10, 10, 160 * f, 10);
+
+  // pista de ritmo
+  const PW = pv.width, PH = pv.height, cxr = 60;
+  px.fillStyle = '#2a0b18'; px.fillRect(0, 0, PW, PH);
+  px.strokeStyle = '#ffffff33'; px.lineWidth = 2; px.beginPath(); px.moveTo(0, PH / 2); px.lineTo(PW, PH / 2); px.stroke();
+  px.strokeStyle = '#f4c430'; px.lineWidth = 4; px.beginPath(); px.arc(cxr, PH / 2, 24, 0, 7); px.stroke();
+  px.font = '30px serif'; px.textAlign = 'center'; px.textBaseline = 'middle';
+  for (const g of golpes) {
+    const x = cxr + (g.t - ahora) / VIAJE * (PW - cxr);
+    if (g.res === 'perfecto' || g.res === 'bien') { px.globalAlpha = .5; px.fillStyle = '#7dff9b'; px.beginPath(); px.arc(cxr, PH / 2, 26, 0, 7); px.fill(); px.globalAlpha = 1; continue; }
+    px.globalAlpha = g.res === 'fallo' ? .3 : 1;
+    px.fillText('🥁', x, PH / 2 + 2);
+    px.globalAlpha = 1;
+  }
+  px.textAlign = 'start'; px.textBaseline = 'alphabetic';
+}
+
+$('jugar').addEventListener('click', empezar);
+$('boton').addEventListener('pointerdown', e => { e.preventDefault(); pulsar(); });
+cv.addEventListener('pointerdown', e => { e.preventDefault(); pulsar(); });
+pv.addEventListener('pointerdown', e => { e.preventDefault(); pulsar(); });
+document.addEventListener('keydown', e => {
+  if (e.code === 'Space' || e.code === 'Enter') {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (estado === 'jugando') pulsar(); else empezar();
+  }
+});
+dibujar(0);
+</script>
+</body>
+</html>

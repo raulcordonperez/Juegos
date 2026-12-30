@@ -75,6 +75,21 @@
       "emoji": "🔔",
       "color": "#ffd36b",
       "ruta": "games/auroros-de-la-huerta/"
+    },
+    {
+      "id": "caballos-del-vino",
+      "numero": 6,
+      "fecha": "2026-12-30",
+      "titulo": "¡Arriba, Caballo del Vino!",
+      "descripcion": "Pulsa al compás del tambor para que tu caballo y sus cuatro mozos suban a toda prisa la cuesta del castillo de Caravaca antes de que acabe el tiempo.",
+      "tema": "Caballos del Vino de Caravaca de la Cruz",
+      "dato": "Cada 2 de mayo, en las fiestas de la Vera Cruz de Caravaca de la Cruz, los Caballos del Vino suben a toda velocidad la cuesta del castillo, cada uno acompañado por cuatro mozos a pie, en una carrera contrarreloj. La fiesta, que recuerda la leyenda de unos vecinos que cruzaron el cerco enemigo con un caballo cargado de vino, es Patrimonio Cultural Inmaterial de la Humanidad desde 2020.",
+      "genero": "ritmo",
+      "mecanica": "pulsar al compás de un tambor para avanzar",
+      "controles": "Toca el botón o la pantalla / Tecla Espacio",
+      "emoji": "🐎",
+      "color": "#c8102e",
+      "ruta": "games/caballos-del-vino/"
     }
   ]
 }
